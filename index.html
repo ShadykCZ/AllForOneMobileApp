@@ -114,7 +114,7 @@ function ja(z, cls) { var e = el('span', cls || 'ja', z); e.lang = 'ja'; e.setAt
 function h2(text) { var e = el('h2', '', text); if (JA[text]) e.insertBefore(ja(JA[text]), e.firstChild); return e; }
 function ikona(cesta) { var i = el('i'); i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + cesta + '"/></svg>'; return i; }
 function btn(text, cls, fn) { var b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
-// klíč telefonu: vznikne tady, Google zná jen jeho otisk a pustí ho, až bude v Telegramu povolený
+// klíč telefonu: vznikne tady, Google zná jen jeho otisk a pustí ho, až bude povolený
 var TEL = '';
 try { TEL = localStorage.getItem('telefon') || ''; } catch (e) {}
 if (!TEL) { TEL = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(32)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); try { localStorage.setItem('telefon', TEL); } catch (e) {} }
@@ -255,7 +255,7 @@ function vzkaz(text) {
     cekam = 0; chat = j.chat; if (!j.pc) rekni('Uloženo. Vyřídí se po zapnutí PC.'); if (j.pc && komu !== 'reditel') cekej(); else kresliChat();
   }).catch(function () { clearTimeout(pomalu); clearTimeout(casovac); cekam = 0; chat = chat.filter(function (m) { return m !== moje; }); kresliChat(); rekni('Neposlalo se, zkus to znovu.'); return true; });
 }
-// 📬 zprávy: všechno, co chodí do Telegramu, i s tlačítky
+// 📬 zprávy: všechno od agentů a PC, i s tlačítky
 var sch = null, kanal = 'vse', vidZpr = 0, zprCas = 0;
 try { vidZpr = +localStorage.getItem('vidZpr') || 0; } catch (e) {}
 var KANALY = [['vse', 'Všechny'], ['remind', 'Připomínky'], ['money', 'Peníze'], ['pc', 'PC'], ['jp', 'Japonština'], ['todo', 'General']];
@@ -402,7 +402,7 @@ function kresliNav() {
     var p = t[0] === 'reditel' ? d.napady.length : t[0] === 'vzkaz' ? nove : t[0] === 'zpravy' ? novych() : 0; if (p) b.appendChild(el('span', 'pocet', p));
     if (t[0] === tab) b.setAttribute('aria-current', 'page'); nav.appendChild(b); });
 }
-// na jiném webu: adresa s klíčem přijde za # z tlačítka v Telegramu. V adrese zůstává schválně: jen tak ji převezme Safari
+// na jiném webu: adresa s klíčem přijde za # z QR kódu. V adrese zůstává schválně: jen tak ji převezme Safari
 // i ikona na ploše iPhonu (ta má vlastní paměť). Část za # prohlížeč na web neposílá.
 // poslední známý stav zůstává v telefonu: aplikace se ukáže hned a čerstvá data doplní na pozadí
 function uloz() { try { localStorage.setItem('posledni', JSON.stringify({ url: D.url, den: iso(den(0)), d: d, zive: zive && { akce: zive.akce, posta: zive.posta }, vzduch: vzduch, vapid: vapid, maPush: maPush })); } catch (e) {} }
@@ -424,7 +424,7 @@ function klic(text) {
   return m ? m[0] : '';
 }
 function otevri(url) {
-  try { localStorage.setItem('dnes', url); } catch (e) {}
+  try { localStorage.setItem('odkaz', url); } catch (e) {}
   history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(url));
   D = { url: url };
   var hned = zPameti(url);
@@ -433,14 +433,14 @@ function otevri(url) {
     .catch(function (e) { if (e && e.message === 'zamek') { try { localStorage.removeItem('posledni'); } catch (x) {} d = null; for (var k in ramy) ramy[k].remove(); ramy = {}; document.getElementById('nav').textContent = ''; zamek(url); return; }
       if (hned) { rekni('Bez spojení. Ukazuju poslední známý stav.', 'Zkusit znovu', function () { otevri(url); }); return; } app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
 }
-// 🔒 nepovolený telefon: požádá, v Telegramu se povolí a aplikace se sama otevře
+// 🔒 nepovolený telefon: požádá, na PC se povolí a aplikace se sama otevře
 function zamek(url) {
   app.textContent = '';
   var b = btn('Požádat o přístup', 'hlavni cely', function () {
     b.disabled = true;
     posli({ co: 'zadost', jmeno: (/iPhone|iPad|Android/.exec(navigator.userAgent) || ['Počítač'])[0] + (samostatna() ? ' – ikona na ploše' : ' – prohlížeč') }).then(function (j) {
       app.textContent = '';
-      app.appendChild(el('div', 'card', null, [el('p', '', 'Povol ho v aplikaci na svém telefonu (Zprávy), v Telegramu nebo na PC.'), el('p', 'dim', 'Kód musí být stejný:'), el('b', 'cas-nahr', j.kod), el('p', 'dim', 'Pak se vrať sem, aplikace se otevře sama.')]));
+      app.appendChild(el('div', 'card', null, [el('p', '', 'Na PC v okně Přidat telefon klikni na Povolit. Jde to i v aplikaci na už povoleném telefonu, v záložce Zprávy.'), el('p', 'dim', 'Kód musí být stejný:'), el('b', 'cas-nahr', j.kod), el('p', 'dim', 'Pak se vrať sem, aplikace se otevře sama.')]));
       var n = 0; (function ptej() { setTimeout(function () { posli({ co: 'stav' }).then(function () { otevri(url); }).catch(function () { if (++n < 200) ptej(); else zamek(url); }); }, 4000); })();
     }).catch(function (e) { b.disabled = false; rekni(e.message.length > 12 ? e.message : 'Žádost se neposlala, zkus to znovu.'); });
   });
@@ -470,13 +470,13 @@ function kartaPush() {
   return el('div', 'card', null, [el('b', '', '🔔 Upozornění na telefon'), el('p', 'dim', 'Připomínky a odpovědi pípnou přímo z aplikace.'), btn('Zapnout upozornění', 'hlavni cely', zapniPush)]);
 }
 function vlozOdkaz() {
-  var t = el('textarea'), b = btn('Otevřít', 'hlavni cely', function () { var k = klic(t.value); if (k) otevri(k); else rekni('Tohle není odkaz z tlačítka v Telegramu.'); });
-  t.placeholder = 'Sem vlož zkopírovaný odkaz'; t.setAttribute('aria-label', 'Odkaz z Telegramu');
-  app.appendChild(el('div', 'card', null, [el('p', '', 'Otevři aplikaci tlačítkem v Telegramu.'), el('p', 'dim', 'Nebo tam na tlačítku podrž prst, zkopíruj odkaz a vlož ho sem. Stačí jednou.'), t, b]));
+  var t = el('textarea'), b = btn('Otevřít', 'hlavni cely', function () { var k = klic(t.value); if (k) otevri(k); else rekni('Tohle není odkaz na aplikaci.'); });
+  t.placeholder = 'Sem vlož zkopírovaný odkaz'; t.setAttribute('aria-label', 'Odkaz na aplikaci');
+  app.appendChild(el('div', 'card', null, [el('p', '', 'Tenhle telefon ještě není přidaný.'), el('p', 'dim', 'Na PC otevři okno Přidat telefon a namiř fotoaparát na kód. Nebo sem vlož odkaz.'), t, b]));
 }
 {
   var url = klic(location.hash.slice(1));
-  try { url = url || klic(localStorage.getItem('dnes') || ''); } catch (e) {}
+  try { url = url || klic(localStorage.getItem('odkaz') || ''); } catch (e) {}
   if (url) otevri(url); else vlozOdkaz();
 }
 </script>
