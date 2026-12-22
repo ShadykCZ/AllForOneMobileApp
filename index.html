@@ -6,6 +6,12 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>Dnes</title>
+<link rel="apple-touch-icon" href="ikona.png">
+<link rel="icon" href="ikona.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dnes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#142038">
 <style>
   :root { --bg: #10192e; --card: #1b2845; --card2: #263a63; --fg: #eef2fa; --dim: #a3b1cf; --acc: #5fb3b3; --sun: #f0b45c; --ok: #2f9e6a; --bad: #e0717b; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -288,19 +294,31 @@ function kresli(samo) {
   TABY.forEach(function (t) { var b = btn('', t[0] === tab ? 'on' : '', function () { jdi(t[0]); }); b.appendChild(ikona(t[1])); b.appendChild(document.createTextNode(t[2] + (t[0] === 'reditel' && d.napady.length ? ' (' + d.napady.length + ')' : '')));
     if (t[0] === tab) b.setAttribute('aria-current', 'page'); nav.appendChild(b); });
 }
-// na jiném webu: adresa s klíčem přijde za # z tlačítka v Telegramu, zapamatuje se v telefonu a z adresního řádku zmizí
+// na jiném webu: adresa s klíčem přijde za # z tlačítka v Telegramu. V adrese zůstává schválně: jen tak ji převezme Safari
+// i ikona na ploše iPhonu (ta má vlastní paměť). Část za # prohlížeč na web neposílá.
 function zacni() { nacita = true; kresli(); nacti(); }
+function klic(text) {
+  var m = String(text).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+/); if (m) return m[0];
+  try { m = decodeURIComponent(text).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+/); } catch (e) {}
+  return m ? m[0] : '';
+}
+function otevri(url) {
+  try { localStorage.setItem('dnes', url); } catch (e) {}
+  history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(url));
+  D = { url: url }; app.textContent = ''; app.appendChild(el('p', 'card dim', 'Načítám…'));
+  posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; zacni(); })
+    .catch(function () { app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
+}
+function vlozOdkaz() {
+  var t = el('textarea'), b = btn('Otevřít', 'hlavni cely', function () { var k = klic(t.value); if (k) otevri(k); else rekni('Tohle není odkaz z tlačítka v Telegramu.'); });
+  t.placeholder = 'Sem vlož zkopírovaný odkaz'; t.setAttribute('aria-label', 'Odkaz z Telegramu');
+  app.appendChild(el('div', 'card', null, [el('p', '', 'Otevři aplikaci tlačítkem v Telegramu.'), el('p', 'dim', 'Nebo tam na tlačítku podrž prst, zkopíruj odkaz a vlož ho sem. Stačí jednou.'), t, b]));
+}
 if (!WEB) zacni();
 else {
-  var url = decodeURIComponent(location.hash.slice(1));
-  try { if (url) localStorage.setItem('dnes', url); else url = localStorage.getItem('dnes') || ''; } catch (e) {}
-  if (location.hash) history.replaceState(null, '', location.pathname);
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+$/.test(url)) app.appendChild(el('p', 'card', 'Otevři aplikaci tlačítkem v Telegramu.'));
-  else {
-    D = { url: url }; app.appendChild(el('p', 'card dim', 'Načítám…'));
-    posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; zacni(); })
-      .catch(function () { app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { location.reload(); })); });
-  }
+  var url = klic(location.hash.slice(1));
+  try { url = url || klic(localStorage.getItem('dnes') || ''); } catch (e) {}
+  if (url) otevri(url); else vlozOdkaz();
 }
 </script>
 </body>
