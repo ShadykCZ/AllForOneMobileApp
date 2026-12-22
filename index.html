@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>Dnes</title>
+<title>AllForOneMobileApp</title>
 <link rel="apple-touch-icon" href="ikona.png">
 <link rel="icon" href="ikona.png">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Dnes">
+<meta name="apple-mobile-web-app-title" content="AllForOneMobileApp">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#142038">
 <style>
@@ -368,7 +368,7 @@ function kresli(samo) {
   app.textContent = '';
   var vrch = el('div', tab === 'dnes' ? 'vrch' : ''); vrch.id = 'vrch'; app.appendChild(vrch);
   if (tab === 'dnes') vrch.appendChild(ja(h < 10 ? '朝' : h < 18 ? '昼' : '夜', 'doba'));
-  vrch.appendChild(el('header', '', null, [el('div', '', null, [el('h1', '', tab !== 'dnes' ? t[2] : h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer'),
+  vrch.appendChild(el('header', '', null, [el('div', '', null, [tab === 'dnes' ? el('div', 'dim', 'AllForOneMobileApp') : null, el('h1', '', tab !== 'dnes' ? t[2] : h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer'),
     el('div', 'dim', DNY[x.getDay()] + ' ' + x.getDate() + '. ' + (x.getMonth() + 1) + '.' + svatek()), el('div', 'dim', 'Úkoly z PC: ' + (iso(new Date(d.kdy)) === iso(x) ? '' : datum(iso(new Date(d.kdy))) + ' ') + cas(d.kdy))]), ob]));
   t[3]().forEach(function (e) { app.appendChild(e); });
   kresliNav();
@@ -404,6 +404,7 @@ function zamek(url) {
       var n = 0; (function ptej() { setTimeout(function () { posli({ co: 'stav' }).then(function () { otevri(url); }).catch(function () { if (++n < 200) ptej(); else zamek(url); }); }, 4000); })();
     }).catch(function (e) { b.disabled = false; rekni(e.message.length > 12 ? e.message : 'Žádost se neposlala, zkus to znovu.'); });
   });
+  app.appendChild(el('h1', '', 'AllForOneMobileApp'));
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // 🔔 upozornění: na iPhonu jen z ikony na ploše
