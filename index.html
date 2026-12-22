@@ -258,7 +258,7 @@ function vzkaz(text) {
 // 📬 zprávy: všechno od agentů a PC, i s tlačítky
 var sch = null, kanal = 'vse', vidZpr = 0, zprCas = 0;
 try { vidZpr = +localStorage.getItem('vidZpr') || 0; } catch (e) {}
-var KANALY = [['vse', 'Všechny'], ['remind', 'Připomínky'], ['money', 'Peníze'], ['pc', 'PC'], ['jp', 'Japonština'], ['todo', 'General']];
+var KANALY = [['vse', 'Všechny'], ['remind', 'Připomínky'], ['money', 'Peníze'], ['pc', 'PC'], ['todo', 'Ostatní']];
 function kanalZ(z) { return z.th && sch.kanaly ? sch.kanaly[z.th] || 'todo' : 'todo'; }
 function novych() { return sch ? sch.zpravy.filter(function (z) { return z.ts > vidZpr; }).length : 0; }
 function nactiZpravy() { return posli({ co: 'zpravy' }).then(function (j) { sch = j; if (tab === 'zpravy') kresli(); else kresliNav(); }); }
@@ -281,7 +281,7 @@ function strankaZpravy() {
   var o = [el('div', 'cipy', null, KANALY.map(function (k) { return btn(k[1], kanal === k[0] ? 'sel' : '', function () { kanal = k[0]; kresli(); }); }))];
   if (sch.menu && sch.menu[kanal]) o.push(el('div', 'volby', null, [].concat.apply([], sch.menu[kanal]).map(function (t) { var b = btn(t, '', function () { tukni({ co: 'menu', kanal: kanal, text: t }, b); }); return b; })));
   if (kanal === 'pc' && !sch.pc) o.push(el('p', 'dim', 'PC je teď vypnuté.'));
-  var v = sch.zpravy.filter(function (z) { return kanal === 'vse' || kanalZ(z) === kanal; }).slice().reverse();
+  var v = sch.zpravy.filter(function (z) { return kanalZ(z) !== 'jp' && (kanal === 'vse' || kanalZ(z) === kanal); }).slice().reverse();
   v.forEach(function (z) {
     var k = KANALY.filter(function (x) { return x[0] === kanalZ(z); })[0], kdy = iso(new Date(z.ts)), c = el('div', 'card zpr', null, [el('div', 'dim', (z.ts > vidZpr ? '● ' : '') + (k ? k[1] : 'Posilovna') + ' · ' + (kdy === iso(den(0)) ? '' : datum(kdy) + ' ') + cas(z.ts)), document.createTextNode(z.t.replace(/^GoogleAppsScript\n/, ''))]);
     if (z.f) { var s = btn(z.zvuk ? '▶ Přehrát' : 'Ukázat obrázek', 'cely', function () { soubor(z, s); }); c.appendChild(s); }
