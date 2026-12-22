@@ -354,10 +354,10 @@ function obnov() {
 }
 function nacti() {
   nacita = true;
-  posli({ co: 'zive' }).then(function (j) { zive = j; if (j.zpravy) { sch = sch || {}; sch.zpravy = j.zpravy; } if (!cekam && j.chat) { chat = j.chat; kresliChat(); } }).catch(function () {}).then(function () { nacita = false; kresli(true); });
+  posli({ co: 'zive' }).then(function (j) { zive = j; if (j.zpravy) { sch = sch || {}; sch.zpravy = j.zpravy; } if (!cekam && j.chat) { chat = j.chat; kresliChat(); } }).catch(function () {}).then(function () { nacita = false; uloz(); kresli(true); });
   fetch('https://api.open-meteo.com/v1/forecast?latitude=' + d.misto[0] + '&longitude=' + d.misto[1] + '&daily=weather_code,temperature_2m_max,precipitation_probability_max&timezone=Europe%2FPrague&forecast_days=2')
     .then(function (r) { return r.json(); }).then(function (j) {
-      vzduch = [0, 1].map(function (i) { var k = j.daily.weather_code[i]; return [k < 2 ? '☀' : k < 4 ? '⛅' : k < 50 ? '🌫' : k < 70 || (k > 79 && k < 83) ? '🌧' : k < 90 ? '🌨' : '⛈', Math.round(j.daily.temperature_2m_max[i]), j.daily.precipitation_probability_max[i] || 0]; }); kresli(true);
+      vzduch = [0, 1].map(function (i) { var k = j.daily.weather_code[i]; return [k < 2 ? '☀' : k < 4 ? '⛅' : k < 50 ? '🌫' : k < 70 || (k > 79 && k < 83) ? '🌧' : k < 90 ? '🌨' : '⛈', Math.round(j.daily.temperature_2m_max[i]), j.daily.precipitation_probability_max[i] || 0]; }); uloz(); kresli(true);
     }).catch(function () {});
 }
 var TABY = [['dnes', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19', 'Přehled', strankaDnes], ['ukoly', 'M9 6h12M9 12h12M9 18h12M3 6l1.2 1.2L6.5 5M3 12l1.2 1.2L6.5 11M3 18l1.2 1.200L6.5 17', 'Úkoly', strankaUkoly], ['posilovna', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', 'Posilovna'], ['japonstina', 'M4 5c5 1.500 11 1.500 16 0M5 9.500h14M8 6v14M16 6v14', 'Japonština'], ['reditel', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.800c.7.6 1.1 1.2 1.1 2.200h5c0-1 .4-1.6 1.1-2.200A6 6 0 0 0 12 3', 'Ředitel', strankaReditel], ['zpravy', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', 'Zprávy', strankaZpravy], ['vzkaz', 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3', 'Vzkaz', strankaVzkaz]];
@@ -376,7 +376,7 @@ function ukazRam() {
     dej('<body style="background:#10192e;color:#a3b1cf;font:17px system-ui;padding:14px">Načítám…'); f.plny = false;
     sklad(n).then(function (u) {
       if (u) dej(u.html);
-      return posli({ co: 'stranka', n: n, v: u && u.v }).then(function (j) { if (j.html) { sklad(n, { v: j.v, html: j.html }); if (!f.plny) dej(j.html); } });   // novější verze se ukáže příště, ať nezmizí rozdělaný trénink
+      if (!u) return posli({ co: 'stranka', n: n }).then(function (j) { sklad(n, { v: j.v, html: j.html }); dej(j.html); });   // novou verzi stahuje pripravStranky a ukáže se příště, ať nezmizí rozdělaný trénink
     }).catch(function () { if (!f.plny && ramy[n] === f) { f.remove(); delete ramy[n]; if (tab === n) { app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { znovuRam(n); })); } } });
   }
   for (var k in ramy) { ramy[k].hidden = k !== tab; ramy[k].style.height = 'calc(100% - ' + nav.offsetHeight + 'px)'; }
@@ -384,7 +384,7 @@ function ukazRam() {
 }
 function jdi(t) { tab = t; if (t === 'zpravy' && sch && !sch.kanaly) sch = null; else if (t === 'zpravy') hlidejZpravy(); kresli(); scrollTo(0, 0); }
 function kresli(samo) {
-  if (samo && tab === 'vzkaz') return;   // načtení na pozadí nesmí sebrat klávesnici při psaní
+  if (!d || (samo && (tab === 'vzkaz' || ramy[tab]))) { if (d) kresliNav(); return; }   // načtení na pozadí nesmí sebrat klávesnici při psaní
   var h = new Date().getHours(), x = new Date(), t = TABY.filter(function (t) { return t[0] === tab; })[0];
   var ob = btn('', '', obnov); ob.appendChild(ikona('M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6').firstChild); ob.setAttribute('aria-label', 'Obnovit');
   kresliNav();
@@ -404,7 +404,20 @@ function kresliNav() {
 }
 // na jiném webu: adresa s klíčem přijde za # z tlačítka v Telegramu. V adrese zůstává schválně: jen tak ji převezme Safari
 // i ikona na ploše iPhonu (ta má vlastní paměť). Část za # prohlížeč na web neposílá.
-function zacni() { nacita = true; kresli(); nacti(); }
+// poslední známý stav zůstává v telefonu: aplikace se ukáže hned a čerstvá data doplní na pozadí
+function uloz() { try { localStorage.setItem('posledni', JSON.stringify({ url: D.url, den: iso(den(0)), d: d, zive: zive && { akce: zive.akce, posta: zive.posta }, vzduch: vzduch, vapid: vapid, maPush: maPush })); } catch (e) {} }
+function zPameti(url) {
+  try {
+    var u = JSON.parse(localStorage.getItem('posledni') || 'null'); if (!u || u.url !== url || !u.d) return false;
+    d = u.d; vapid = u.vapid; maPush = u.maPush; if (u.den === iso(den(0))) { zive = u.zive; vzduch = u.vzduch; }   // kalendář a počasí jen dnešní
+    return true;
+  } catch (e) { return false; }
+}
+// Posilovna a Japonština se připraví dopředu, ať se napoprvé nečeká
+function pripravStranky() {
+  ['posilovna', 'japonstina'].forEach(function (n) { sklad(n).then(function (u) { return posli({ co: 'stranka', n: n, v: u && u.v }).then(function (j) { if (j.html) return sklad(n, { v: j.v, html: j.html }); }); }).catch(function () {}); });
+  sklad('karty').then(function (k) { if (!k) return posli({ co: 'jp' }).then(function (j) { return sklad('karty', { v: j.v, karty: j.karty }); }); }).catch(function () {});
+}
 function klic(text) {
   var m = String(text).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+/); if (m) return m[0];
   try { m = decodeURIComponent(text).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+/); } catch (e) {}
@@ -413,9 +426,12 @@ function klic(text) {
 function otevri(url) {
   try { localStorage.setItem('dnes', url); } catch (e) {}
   history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(url));
-  D = { url: url }; app.textContent = ''; app.appendChild(el('p', 'card dim', 'Načítám…'));
-  posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; vapid = j.vapid; maPush = j.push; pripravPush(url); zacni(); })
-    .catch(function (e) { if (e && e.message === 'zamek') { zamek(url); return; } app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
+  D = { url: url };
+  var hned = zPameti(url);
+  if (hned) { nacita = true; kresli(); nacti(); } else { app.textContent = ''; app.appendChild(el('p', 'card dim', 'Načítám…')); }
+  posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; vapid = j.vapid; maPush = j.push; pripravPush(url); uloz(); if (hned) kresli(true); else { nacita = true; kresli(); nacti(); } setTimeout(pripravStranky, 3000); })
+    .catch(function (e) { if (e && e.message === 'zamek') { try { localStorage.removeItem('posledni'); } catch (x) {} d = null; for (var k in ramy) ramy[k].remove(); ramy = {}; document.getElementById('nav').textContent = ''; zamek(url); return; }
+      if (hned) { rekni('Bez spojení. Ukazuju poslední známý stav.', 'Zkusit znovu', function () { otevri(url); }); return; } app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
 }
 // 🔒 nepovolený telefon: požádá, v Telegramu se povolí a aplikace se sama otevře
 function zamek(url) {
@@ -424,7 +440,7 @@ function zamek(url) {
     b.disabled = true;
     posli({ co: 'zadost', jmeno: (/iPhone|iPad|Android/.exec(navigator.userAgent) || ['Počítač'])[0] + (samostatna() ? ' – ikona na ploše' : ' – prohlížeč') }).then(function (j) {
       app.textContent = '';
-      app.appendChild(el('div', 'card', null, [el('p', '', 'V Telegramu v General ťukni na Povolit.'), el('p', 'dim', 'Kód musí být stejný:'), el('b', 'cas-nahr', j.kod), el('p', 'dim', 'Pak se vrať sem, aplikace se otevře sama.')]));
+      app.appendChild(el('div', 'card', null, [el('p', '', 'Povol ho v aplikaci na svém telefonu (Zprávy), v Telegramu nebo na PC.'), el('p', 'dim', 'Kód musí být stejný:'), el('b', 'cas-nahr', j.kod), el('p', 'dim', 'Pak se vrať sem, aplikace se otevře sama.')]));
       var n = 0; (function ptej() { setTimeout(function () { posli({ co: 'stav' }).then(function () { otevri(url); }).catch(function () { if (++n < 200) ptej(); else zamek(url); }); }, 4000); })();
     }).catch(function (e) { b.disabled = false; rekni(e.message.length > 12 ? e.message : 'Žádost se neposlala, zkus to znovu.'); });
   });
