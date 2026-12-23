@@ -1058,7 +1058,7 @@ function otevri(url) {
   D = { url: url };
   var hned = zPameti(url); zDopredu(url);
   if (hned) { nacita = true; kresli(); nacti(); } else { app.textContent = ''; app.appendChild(el('p', 'card dim', 'Načítám…')); }
-  posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; vapid = j.vapid; maPush = j.push; pripravPush(url); uloz(); if (hned) kresli(true); else { nacita = true; kresli(); nacti(); } setTimeout(pripravStranky, 3000); })
+  posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; vapid = j.vapid; maPush = j.push; pripravPush(url); uloz(); if (hned) kresli(true); else { nacita = true; kresli(); nacti(); } zUpozorneni(); setTimeout(pripravStranky, 3000); })
     .catch(function (e) { if (e && e.message === 'zamek') { try { localStorage.removeItem('posledni'); localStorage.removeItem('dopredu'); } catch (x) {} d = null; for (var k in ramy) ramy[k].remove(); ramy = {}; ['nav', 'hlava', 'pata'].forEach(function (x) { document.getElementById(x).textContent = ''; }); app.hidden = false; zamek(url); return; }
       if (hned) { rekni('Bez spojení. Ukazuju poslední známý stav.', 'Zkusit znovu', function () { otevri(url); }); return; } app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
 }
@@ -1077,7 +1077,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261223131021', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261223192206', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
@@ -1121,6 +1121,18 @@ function pripravPush(url) {
   navigator.serviceWorker.register('sw.js').catch(function () {});
   caches.open('dnes').then(function (c) { return c.put('nastaveni', new Response(JSON.stringify({ url: url, tel: TEL }))); }).catch(function () {});
 }
+// klepnutí na upozornění: sw.js uloží, kam patří, a aplikace tam přejde
+function zUpozorneni() {
+  if (!d || !window.caches) return;
+  caches.open('dnes').then(function (c) { return c.match('kam').then(function (r) { return r && r.json().then(function (j) { return c.delete('kam').then(function (ja) { if (ja && Date.now() - j.ts < 120000) naMisto(String(j.k)); }); }); }); }).catch(function () {});
+}
+function naMisto(k) {
+  var m = k.split('/'); if (!MISTA.some(function (t) { return t[0] === m[0]; })) return;
+  if (m[1] === 'system') cast = 'pc';
+  zPrehledu = false; jdi(m[0], m[1]); if (m[0] === 'zpravy') nactiZpravy().catch(function () {});
+}
+if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'kam') zUpozorneni(); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { zUpozorneni(); setTimeout(zUpozorneni, 1000); } });
 function zapniPush() {
   Notification.requestPermission().then(function (p) {
     if (p !== 'granted') { rekni('Upozornění nejsou povolená. Zapneš je v Nastavení telefonu.'); return; }
@@ -1143,7 +1155,7 @@ function vlozOdkaz() {
 {
   var url = klic(location.hash.slice(1));
   try { url = url || klic(localStorage.getItem('odkaz') || ''); } catch (e) {}
-  if (url) { vratMisto(); otevri(url); } else vlozOdkaz();
+  if (url) { vratMisto(); otevri(url); zUpozorneni(); } else vlozOdkaz();
   hledejVerzi(true);
 }
 </script>

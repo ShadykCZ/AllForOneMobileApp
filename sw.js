@@ -4,10 +4,21 @@ self.addEventListener('push', function (e) {
     return fetch(n.url, { method: 'POST', body: JSON.stringify({ co: 'oznam', tel: n.tel }) });
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok || !j.oznam.length) throw 0;
-    return Promise.all(j.oznam.map(function (o) { return self.registration.showNotification(o.n, { body: o.t, tag: String(o.ts), icon: 'ikona.png' }); }));
+    return Promise.all(j.oznam.map(function (o) {
+      return self.registration.getNotifications({ tag: String(o.ts) }).catch(function () { return []; }).then(function (s) {   // už zobrazené se nahradí, ať tam není dvakrát
+        s.forEach(function (x) { x.close(); });
+        return self.registration.showNotification(o.n, { body: o.t, tag: String(o.ts), icon: 'ikona.png', silent: !!o.znovu, data: { k: o.k } });
+      });
+    }));
   }).catch(function () { return self.registration.showNotification('AllForOneMobileApp', { body: 'Něco nového, otevři aplikaci.', tag: 'dnes', icon: 'ikona.png' }); }));   // iPhone vyžaduje oznámení pokaždé
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window' }).then(function (w) { return w.length ? w[0].focus() : clients.openWindow('./'); }));
+  // cíl si aplikace vyzvedne z paměti telefonu: funguje, i když byla zavřená (iPhone adresu při otevření někdy zahodí)
+  var kam = caches.open('dnes').then(function (c) { return c.put('kam', new Response(JSON.stringify({ k: (e.notification.data || {}).k || '', ts: Date.now() }))); }).catch(function () {});
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (w) {
+    return w.length ? Promise.all([w[0].focus().catch(function () {}), kam]).then(function () { w[0].postMessage('kam'); }) : Promise.all([clients.openWindow('./'), kam]);
+  }));
 });
+self.addEventListener('install', function () { self.skipWaiting(); });   // nová podoba platí hned, aplikace bývá otevřená celé dny
+self.addEventListener('activate', function (e) { e.waitUntil(clients.claim()); });
