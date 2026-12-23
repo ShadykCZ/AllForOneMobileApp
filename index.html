@@ -121,12 +121,14 @@
   .apky i { display: block; margin-bottom: 10px; } .apky svg { width: 40px; height: 40px; fill: none; stroke: var(--acc); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
   .apky b { display: block; font-weight: 600; } .castka { font-size: 30px; font-weight: 600; line-height: 1.2; display: block; } .plus { color: #57c793; } .minus { color: var(--bad); }
   .mesic { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .mesic button { width: 52px; padding: 0; font-size: 22px; }
+  #nova { position: fixed; z-index: 9; top: calc(8px + env(safe-area-inset-top)); left: 14px; right: 14px; max-width: 532px; margin: 0 auto; background: var(--card2); border: 1px solid var(--acc); border-radius: 13px; padding: 8px 8px 8px 14px; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px #0008; } #nova span { flex: 1; min-width: 0; font-size: 15px; line-height: 1.3; } #nova button { min-height: 44px; padding: 6px 12px; font-size: 15px; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main id="app"></main>
 <div id="zprava" role="status" hidden></div>
+<div id="nova" role="status" hidden></div>
 <nav aria-label="Části aplikace"><div id="nav"></div></nav>
 <script>
 // https://d3js.org/d3-hierarchy/ v3.1.2 Copyright 2010-2021 Mike Bostock, ISC
@@ -152,7 +154,7 @@ if (!TEL) { TEL = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array
 function posli(o, konec) {
   o.tel = TEL;
   return fetch(D.url, { method: 'POST', body: JSON.stringify(o), keepalive: !!konec }).then(function (r) { return r.json(); })
-    .then(function (j) { if (!j.ok) throw new Error(j.chyba || 'nejde'); return j; });
+    .then(function (j) { if (!j.ok) throw new Error(j.chyba || 'nejde'); if (j.upd !== undefined && j.upd !== chysta) { chysta = j.upd; kresliVerzi(); } return j; });
 }
 function rekni(text, akce, fn) {
   var z = document.getElementById('zprava'); clearTimeout(toast); z.textContent = '';
@@ -682,6 +684,43 @@ function zamek(url) {
   app.appendChild(el('h1', '', 'AllForOneMobileApp'));
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
+// ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
+var VERZE = '20261223102914', verzeNova = null, chysta = '', skryta = '';
+function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
+function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
+  if (!VERZE || document.visibilityState !== 'visible') return;
+  fetch('verze.json?' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.v || j.v <= VERZE) return;
+    verzeNova = j; var zkus = ''; try { zkus = sessionStorage.getItem('verzeZkus'); } catch (e) {}
+    if (prichod && zkus !== j.v && lzeSama()) aktualizuj(true); else kresliVerzi();
+  }).catch(function () {});
+}
+function kresliVerzi() {
+  var x = document.getElementById('nova'), k = verzeNova ? verzeNova.v : chysta; x.textContent = ''; x.hidden = !k || skryta === k; if (x.hidden) return;
+  x.appendChild(el('span', '', verzeNova ? 'Nová verze: ' + verzeNova.co : '🔄 Připravuje se nová verze: ' + chysta));
+  if (verzeNova) x.appendChild(btn('Aktualizovat', 'hlavni', function () { aktualizuj(); }));
+  var z = btn('✕', '', function () { skryta = k; kresliVerzi(); }); z.setAttribute('aria-label', 'Později'); x.appendChild(z);
+}
+function aktualizuj(sama) {
+  if (rec) { rekni('Nejdřív dokonči nahrávání.'); return; }
+  var j = verzeNova; try { sessionStorage.setItem('verzeZkus', j.v); } catch (e) {}
+  if (!sama) rekni('Aktualizuju…');
+  fetch(location.href.split('#')[0], { cache: 'reload' }).then(function (r) { return r.text(); }).then(function (t) {   // obnoví i uloženou stránku v telefonu
+    if (t.indexOf("VERZE = '" + j.v + "'") < 0) throw 0;
+    if (sama && !lzeSama()) { kresliVerzi(); return; }
+    try { sessionStorage.setItem('misto', JSON.stringify({ tab: tab, vlakno: vlakno, cast: cast, kal: kalPosun, psano: psano, y: scrollY, v: j.v })); } catch (e) {}
+    location.reload();
+  }).catch(function () { kresliVerzi(); if (!sama) rekni('Nová verze se ještě nahrává, zkus to za minutu.'); });
+}
+function vratMisto() {   // po aktualizaci zpátky tam, kde to bylo; co už neexistuje, skončí na Přehledu
+  var m = null; try { m = JSON.parse(sessionStorage.getItem('misto')); sessionStorage.removeItem('misto'); } catch (e) {}
+  if (!m) return;
+  if (MISTA.some(function (t) { return t[0] === m.tab; })) { tab = m.tab; if (tab === 'zpravy' && (TYM[m.vlakno] || m.vlakno === 'upoz' || m.vlakno === 'system')) vlakno = m.vlakno; }
+  if (['agenti', 'pc', 'diag', 'nast'].indexOf(m.cast) >= 0) cast = m.cast; kalPosun = +m.kal || 0; psano = m.psano || {};
+  setTimeout(function () { if (!TYM[vlakno]) scrollTo(0, m.y || 0); if (VERZE === m.v) rekni('Aplikace je aktuální.'); }, 400);
+}
+setInterval(hledejVerzi, 60000);
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') hledejVerzi(true); });
 // 🔔 upozornění: na iPhonu jen z ikony na ploše
 var vapid = '', maPush = false;
 function samostatna() { return !!navigator.standalone || matchMedia('(display-mode: standalone)').matches; }
@@ -712,7 +751,8 @@ function vlozOdkaz() {
 {
   var url = klic(location.hash.slice(1));
   try { url = url || klic(localStorage.getItem('odkaz') || ''); } catch (e) {}
-  if (url) otevri(url); else vlozOdkaz();
+  if (url) { vratMisto(); otevri(url); } else vlozOdkaz();
+  hledejVerzi(true);
 }
 </script>
 </body>
