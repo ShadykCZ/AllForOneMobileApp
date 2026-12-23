@@ -218,13 +218,13 @@ function strankaUkoly() {
   return o;
 }
 function strankaReditel() {
-  var o = [el('p', 'dim', 'Nápady, které čekají na tvoje slovo. Ředitel nic nezmění, dokud neřekneš ano.')];
+  var o = [el('p', 'dim', 'Návrhy a řešení, která čekají na tvoje slovo. Nikdo nic nezmění, dokud neřekneš ano.')];
   d.napady.forEach(function (n) {
     function odp(text) { return function () {
       d.napady = d.napady.filter(function (x) { return x !== n; }); kresli();
-      posli({ co: 'napad', id: n.id, text: text }).then(function () { rekni('Posláno řediteli: ' + text); }).catch(function () { d.napady.push(n); kresli(); rekni('Neposlalo se, zkus to znovu.'); });
+      posli({ co: 'napad', id: n.id, text: text }).then(function () { rekni((n.kdo || 'Ředitel') + ' dostal odpověď: ' + text); }).catch(function () { d.napady.push(n); kresli(); rekni('Neposlalo se, zkus to znovu.'); });
     }; }
-    o.push(el('div', 'card', null, [el('b', '', n.co), el('p', 'dim', n.krok), el('div', 'dva', null, [btn('Ano, udělat', 'hlavni', odp('Ano, udělat')), btn('Ne', '', odp('Ne'))]),
+    o.push(el('div', 'card', null, [el('div', 'dim', n.kdo || 'Ředitel'), el('b', '', n.co), el('p', 'dim', n.krok), el('div', 'dva', null, [btn('Ano, udělat', 'hlavni', odp('Ano, udělat')), btn('Ne', '', odp('Ne'))]),
       btn('Odpovědět vlastními slovy', 'cely', function () { komu = 'reditel'; psano = 'K nápadu „' + n.co + '“: '; jdi('vzkaz'); })]));
   });
   if (!d.napady.length) o.push(el('div', 'card', 'Teď nic nečeká.'));
@@ -268,7 +268,7 @@ function vzkaz(text) {
 // 📬 zprávy: všechno od agentů a PC, i s tlačítky
 var sch = null, kanal = 'vse', vidZpr = 0, zprCas = 0;
 try { vidZpr = +localStorage.getItem('vidZpr') || 0; } catch (e) {}
-var KANALY = [['vse', 'Všechny'], ['vzkaz', 'Rozhovor'], ['reditel', 'Ředitel'], ['remind', 'Připomínky'], ['money', 'Peníze'], ['pc', 'PC'], ['todo', 'Ostatní']];
+var KANALY = [['vse', 'Všechny'], ['vzkaz', 'Rozhovor'], ['reditel', 'Návrhy'], ['remind', 'Připomínky'], ['money', 'Peníze'], ['pc', 'PC'], ['todo', 'Ostatní']];
 function kanalZ(z) { return z.th && sch.kanaly ? sch.kanaly[z.th] || 'todo' : 'todo'; }
 function novych() { return sch ? sch.zpravy.filter(function (z) { return z.ts > vidZpr; }).length : 0; }
 function nactiZpravy() { return posli({ co: 'zpravy' }).then(function (j) { sch = j; if (tab === 'zpravy') kresli(true); else kresliNav(); }); }
