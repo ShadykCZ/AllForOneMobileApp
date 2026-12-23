@@ -246,9 +246,12 @@ function nazevMista(a, b) {
 function kdeJsem(hned) {
   var doma = { a: d.misto[0], b: d.misto[1], pa: d.misto[0], pb: d.misto[1], doma: 1 };
   if (!podlePolohy || !navigator.geolocation) return Promise.resolve(doma);
+  // iPhone se umí ptát při každém dotazu: poloha se proto pamatuje a sama se zjišťuje nejvýš jednou za hodinu
+  var p0 = null; try { p0 = JSON.parse(localStorage.getItem('posledniPoloha')); } catch (e) {}
+  if (p0 && !hned && Date.now() - p0.kdy < 3600000) return Promise.resolve(Object.assign({}, p0.m));
   return new Promise(function (ok) {
-    navigator.geolocation.getCurrentPosition(function (p) { var k = p.coords; ok({ a: +k.latitude.toFixed(2), b: +k.longitude.toFixed(2), pa: +k.latitude.toFixed(3), pb: +k.longitude.toFixed(3), pres: Math.round(k.accuracy), gps: 1 }); },
-      function (e) { doma.chyba = e.code === 1 ? 'Poloha není povolená, ukazuju počasí doma.' : 'Polohu se nepovedlo zjistit, ukazuju počasí doma.'; ok(doma); }, { maximumAge: hned ? 0 : 1200000, timeout: 12000 });
+    navigator.geolocation.getCurrentPosition(function (p) { var k = p.coords, m = { a: +k.latitude.toFixed(2), b: +k.longitude.toFixed(2), pa: +k.latitude.toFixed(3), pb: +k.longitude.toFixed(3), pres: Math.round(k.accuracy), gps: 1 }; try { localStorage.setItem('posledniPoloha', JSON.stringify({ kdy: Date.now(), m: m })); } catch (e) {} ok(m); },
+      function (e) { if (p0 && Date.now() - p0.kdy < 43200000) { p0.m.chyba = 'Novou polohu se nepovedlo zjistit, ukazuju poslední známou.'; ok(p0.m); return; } doma.chyba = e.code === 1 ? 'Poloha není povolená, ukazuju počasí doma.' : 'Polohu se nepovedlo zjistit, ukazuju počasí doma.'; ok(doma); }, { maximumAge: hned ? 0 : 1200000, timeout: 12000 });
   });
 }
 // skutečný název obce řekne vlastní Google; když mlčí, aspoň nejbližší velké město
@@ -926,7 +929,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261223110818', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261223113618', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
