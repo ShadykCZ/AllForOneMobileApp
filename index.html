@@ -547,9 +547,11 @@ function kartaNavrhu(n, kolik) {   // vždy jen jeden, další se ukáže po roz
   return el('div', 'card navrh', null, [el('div', 'dim', 'Návrh, čeká na tebe' + (kolik > 1 ? ' · další ' + (kolik - 1) : '')), el('b', '', n.co), el('p', 'dim', n.krok),
     el('div', 'dva', null, [btn('Ano, udělat', 'hlavni', odp('Ano, udělat')), btn('Ne', '', odp('Ne'))]), odpovedet({ na: n.id, jm: 'k návrhu' })]);
 }
+function neslo(e) { rekni(e instanceof TypeError ? 'Neposlalo se: telefon se nespojil s internetem.' : 'Neposlalo se: Google hlásí chybu. Zkus to znovu.'); }
 function poslatNavrh(n, t) {
   d.napady = d.napady.filter(function (x) { return x !== n; }); kresliChat();
-  posli({ co: 'napad', id: n.id, text: t }).then(function () { rekni('Zapsáno: ' + t.slice(0, 60)); }).catch(function () { d.napady.push(n); kresliChat(); rekni('Neposlalo se, zkus to znovu.'); });
+  var o = { co: 'napad', id: n.id, text: t };   // podruhé totéž nevadí, proto se to po chvilce zkusí ještě jednou samo
+  posli(o).catch(function () { return new Promise(function (r) { setTimeout(r, 2500); }).then(function () { return posli(o); }); }).then(function () { rekni('Zapsáno: ' + t.slice(0, 60)); }).catch(function (e) { d.napady.push(n); kresliChat(); neslo(e); });
 }
 function komuVlakno() {   // odpovídá se na poslední zprávu agenta; sekretářka si rozhovor pamatuje sama
   var a = vlakno, p = vlaknoZprav(a).filter(function (x) { return !x.moje; }).pop(); if (a === 'AssistantAgent' && p && !p.z) p = null;
@@ -572,7 +574,7 @@ function vzkaz(text, c, uvod) {   // c = zpráva, na kterou se odpovídá; adres
   return posli({ co: 'vzkaz', text: text, na: c ? c.na : vlakno && TYM[vlakno] ? 'a' + vlakno : undefined, uvod: uvod }).then(function (j) {
     clearTimeout(pomalu); if (drive) return;
     cekam = 0; chat = j.chat; if (j.pc) { if (uvod) rekni('Posláno sekretářce.'); cekej(); } else { rekni('Uloženo. Vyřídí se po zapnutí PC.'); kresliChat(); }
-  }).catch(function () { clearTimeout(pomalu); clearTimeout(casovac); cekam = 0; chat = chat.filter(function (m) { return m !== moje; }); kresliChat(); rekni('Neposlalo se, zkus to znovu.'); return true; });
+  }).catch(function (e) { clearTimeout(pomalu); clearTimeout(casovac); cekam = 0; chat = chat.filter(function (m) { return m !== moje; }); kresliChat(); neslo(e); return true; });
 }
 // 📬 zprávy: všechno od agentů a PC, i s tlačítky
 var sch = null, zprCas = 0;
@@ -1077,7 +1079,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261223195245', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261223200259', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
