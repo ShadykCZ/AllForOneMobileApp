@@ -16,9 +16,11 @@ self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   // cíl si aplikace vyzvedne z paměti telefonu: funguje, i když byla zavřená (iPhone adresu při otevření někdy zahodí)
   var kam = caches.open('dnes').then(function (c) { return c.put('kam', new Response(JSON.stringify({ k: (e.notification.data || {}).k || '', ts: Date.now() }))); }).catch(function () {});
-  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (w) {
-    return w.length ? Promise.all([w[0].focus().catch(function () {}), kam]).then(function () { w[0].postMessage('kam'); }) : Promise.all([clients.openWindow('./'), kam]);
-  }));
+  var okna = clients.matchAll({ type: 'window', includeUncontrolled: true });
+  e.waitUntil(Promise.all([
+    okna.then(function (w) { w = w.filter(function (x) { return x.frameType !== 'nested'; }); return w.length ? w[0].focus() : clients.openWindow('./'); }).catch(function () {}),   // Posilovna a Japonština jsou vložené stránky, ty se nezaostřují
+    Promise.all([okna, kam]).then(function (v) { v[0].forEach(function (x) { x.postMessage('kam'); }); })   // na zaostření se nečeká, iPhone ho umí odmítnout
+  ]));
 });
 self.addEventListener('install', function () { self.skipWaiting(); });   // nová podoba platí hned, aplikace bývá otevřená celé dny
 self.addEventListener('activate', function (e) { e.waitUntil(clients.claim()); });
