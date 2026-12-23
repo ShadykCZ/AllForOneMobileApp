@@ -464,13 +464,13 @@ function ukazRam() {
     dej('<body style="background:#10192e;color:#a3b1cf;font:17px system-ui;padding:14px">Načítám…'); f.plny = false;
     sklad(n).then(function (u) {
       if (u) dej(u.html);
-      if (!u) return posli({ co: 'stranka', n: n }).then(function (j) { sklad(n, { v: j.v, html: j.html }); dej(j.html); });   // novou verzi stahuje pripravStranky a ukáže se příště, ať nezmizí rozdělaný trénink
+      if (!u) return posli({ co: 'stranka', n: n }).then(function (j) { sklad(n, { v: j.v, html: j.html }); dej(j.html); });   // novou verzi stahuje pripravStranky, starou vymění zahodStare
     }).catch(function () { if (!f.plny && ramy[n] === f) { f.remove(); delete ramy[n]; if (tab === n) { app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { znovuRam(n); })); } } });
   }
   for (var k in ramy) { ramy[k].hidden = k !== tab; ramy[k].style.height = 'calc(100% - ' + nav.offsetHeight + 'px)'; }
   return je;
 }
-function jdi(t) { if (t === 'vzkaz') { kanal = t; t = 'zpravy'; } tab = t; if (t === 'zpravy' && sch && sch.kanaly) hlidejZpravy(); kresli(); scrollTo(0, 0); }
+function jdi(t) { if (t === 'vzkaz') { kanal = t; t = 'zpravy'; } tab = t; zahodStare(); if (t === 'zpravy' && sch && sch.kanaly) hlidejZpravy(); kresli(); scrollTo(0, 0); }
 function kresli(samo) {
   if (!d || (samo && ((tab === 'zpravy' && kanal === 'vzkaz') || ramy[tab] || (document.activeElement || {}).tagName === 'SELECT'))) { if (d) kresliNav(); return; }   // načtení na pozadí nesmí sebrat klávesnici při psaní
   var h = new Date().getHours(), x = new Date(), t = TABY.filter(function (t) { return t[0] === tab; })[0];
@@ -502,10 +502,21 @@ function zPameti(url) {
   } catch (e) { return false; }
 }
 // Posilovna a Japonština se připraví dopředu, ať se napoprvé nečeká
+var stare = {}, priprava = 0;
 function pripravStranky() {
-  ['posilovna', 'japonstina'].forEach(function (n) { sklad(n).then(function (u) { return posli({ co: 'stranka', n: n, v: u && u.v }).then(function (j) { if (j.html) return sklad(n, { v: j.v, html: j.html }); }); }).catch(function () {}); });
+  priprava = Date.now();
+  ['posilovna', 'japonstina'].forEach(function (n) { sklad(n).then(function (u) { return posli({ co: 'stranka', n: n, v: u && u.v }).then(function (j) { if (j.html) return sklad(n, { v: j.v, html: j.html }).then(function () { stare[n] = 1; zahodStare(); }); }); }).catch(function () {}); });
   sklad('karty').then(function (k) { if (!k) return posli({ co: 'jp' }).then(function (j) { return sklad('karty', { v: j.v, karty: j.karty }); }); }).catch(function () {});
 }
+// stažená nová podoba se ukáže při dalším ťuknutí na záložku; otevřenou stránku ani rozdělaný trénink nezavře
+function zahodStare() {
+  for (var n in stare) {
+    var tren = null; try { tren = JSON.parse(localStorage.getItem('gymTren')); } catch (e) {}
+    if (!ramy[n]) delete stare[n]; else if (tab !== n && !(n === 'posilovna' && tren)) { ramy[n].remove(); delete ramy[n]; delete stare[n]; }
+  }
+}
+// aplikace zůstává na iPhonu otevřená celé dny: po návratu se nové podoby hledají znovu
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && d && priprava && Date.now() - priprava > 600000) pripravStranky(); });
 function klic(text) {
   var m = String(text).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+/); if (m) return m[0];
   try { m = decodeURIComponent(text).match(/https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?dn=\w+/); } catch (e) {}
