@@ -238,13 +238,14 @@ function strankaReditel() {
 // 💬 rozhovor: odpovědi sekretářky přímo tady
 var chat = [], cekam = 0, casovac = 0, videno = 0;
 try { videno = +localStorage.getItem('videno') || 0; } catch (e) {}
+function jmeno(k) { return k === 'reditel' ? 'Ředitel' : k === 'vedouci' ? 'Vedoucí týmu' : 'Sekretářka'; }
 function odpovedi() { return chat.filter(function (m) { return m.kdo !== 'ja'; }); }
 function precteno() { var o = odpovedi(), t = o.length ? o[o.length - 1].ts : 0; if (t > videno) { videno = t; try { localStorage.setItem('videno', t); } catch (e) {} } }
 function kresliChat() {
   var c = document.getElementById('chat'); if (!c) { kresliNav(); return; }
   precteno(); kresliNav(); c.textContent = '';
   chat.slice(-12).forEach(function (m, i, v) {
-    c.appendChild(el('div', 'bub' + (m.kdo === 'ja' ? ' ja0' : ''), null, [el('span', 'dim', (m.kdo === 'ja' ? '' : m.kdo === 'reditel' ? 'Ředitel · ' : 'Sekretářka · ') + (iso(new Date(m.ts)) === iso(new Date()) ? '' : datum(iso(new Date(m.ts))) + ' ') + cas(m.ts)), document.createTextNode(m.t)]));
+    c.appendChild(el('div', 'bub' + (m.kdo === 'ja' ? ' ja0' : ''), null, [el('span', 'dim', (m.kdo === 'ja' ? '' : jmeno(m.kdo) + ' · ') + (iso(new Date(m.ts)) === iso(new Date()) ? '' : datum(iso(new Date(m.ts))) + ' ') + cas(m.ts)), document.createTextNode(m.t)]));
     if (i === v.length - 1 && m.b.length && !cekam) c.appendChild(el('div', 'volby', null, m.b.map(function (x) { return btn(x, '', function () { komu = 'sekretarka'; vzkaz('Vybírám: ' + x); }); })));
   });
   if (cekam) c.appendChild(el('p', 'dim', 'Čekám na odpověď…'));
@@ -303,12 +304,12 @@ function strankaZpravy() {
   if (kanal === 'vse') v = v.concat(odpovedi().map(function (m) { return { ts: m.ts, t: m.t, k: [], kdo: m.kdo }; }));   // odpovědi z rozhovoru patří mezi zprávy od všech
   v.sort(function (a, b) { return b.ts - a.ts; });
   v.forEach(function (z) {
-    var k = KANALY.filter(function (x) { return x[0] === kanalZ(z); })[0], kdy = iso(new Date(z.ts)), c = el('div', 'card zpr', null, [el('div', 'dim', (z.ts > (z.kdo ? videno : vidZpr) ? '● ' : '') + (z.kdo ? (z.kdo === 'reditel' ? 'Ředitel' : 'Sekretářka') : k ? k[1] : 'Posilovna') + ' · ' + (kdy === iso(den(0)) ? '' : datum(kdy) + ' ') + cas(z.ts)), document.createTextNode(z.t.replace(/^GoogleAppsScript\n/, ''))]);
+    var k = KANALY.filter(function (x) { return x[0] === kanalZ(z); })[0], kdy = iso(new Date(z.ts)), c = el('div', 'card zpr', null, [el('div', 'dim', (z.ts > (z.kdo ? videno : vidZpr) ? '● ' : '') + (z.kdo ? jmeno(z.kdo) : k ? k[1] : 'Posilovna') + ' · ' + (kdy === iso(den(0)) ? '' : datum(kdy) + ' ') + cas(z.ts)), document.createTextNode(z.t.replace(/^GoogleAppsScript\n/, ''))]);
     if (z.f) { var s = btn(z.zvuk ? '▶ Přehrát' : 'Ukázat obrázek', 'cely', function () { soubor(z, s); }); c.appendChild(s); }
     z.k.forEach(function (r) { r.forEach(function (x) { if (x[2] && /^https:/.test(x[1])) { var a = el('a', '', x[0]); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener'; c.appendChild(a); } }); });
     var t = [].concat.apply([], z.k).filter(function (x) { return !x[2]; });
     if (t.length) c.appendChild(el('div', 'volby', null, t.map(function (x) { var b = btn(x[0], '', function () { tukni({ co: 'tuk', id: z.id, data: x[1] }, b); }); return b; })));
-    if (z.kdo) c.appendChild(btn('Odpovědět', 'cely', function () { komu = z.kdo; jdi('vzkaz'); }));
+    if (z.kdo) c.appendChild(btn('Odpovědět', 'cely', function () { komu = z.kdo === 'reditel' ? 'reditel' : 'sekretarka'; jdi('vzkaz'); }));
     o.push(c);
   });
   if (!v.length) o.push(el('div', 'card', 'Zatím tu nic není. Nové zprávy se objeví samy.'));
