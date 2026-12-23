@@ -134,6 +134,7 @@
   .nakup { align-items: center; } .nakup .n { flex: 1; min-height: 44px; } .nakup .nsmaz { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; color: var(--dim); font-size: 15px; }
   .nove { background: var(--acc); color: #0d1a2c; font: 700 11px/19px system-ui, sans-serif; letter-spacing: .05em; border-radius: 10px; padding: 0 8px; flex: none; } .apky button { position: relative; } .apky .nove { position: absolute; top: 9px; right: 9px; } .apky .novinka { border-color: var(--acc); }
   .hero { position: relative; } .hero .nove { position: absolute; top: 12px; right: 12px; } .hero.novinka b { padding-right: 60px; }
+  .kroky { margin: 14px 0; padding-left: 22px; } .kroky li { margin: 0 0 10px; line-height: 1.4; }
   .tecka { position: absolute; top: 5px; right: 50%; margin-right: -19px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); }
   /* vyřízené = jeden zašedlý řádek, otevře se ťuknutím; co čeká, má žlutý okraj */
   .vyr { display: block; width: 100%; background: none; text-align: left; min-height: 44px; padding: 8px 4px; margin: 0; color: var(--dim); font-size: 15px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -630,6 +631,40 @@ function strankaAplikace() {
   return [el('div', 'apky', null, APKY.map(function (a) { var b = btn('', '', function () { jdi(a[0]); }); b.appendChild(ikona(a[1])); b.appendChild(el('b', '', a[2])); var kolik = a[0] === 'nakup' ? nakSeznam().filter(function (x) { return !x.h; }).length : 0; b.appendChild(el('span', 'dim', kolik ? 'dokoupit: ' + kolik : a[4])); var zn = znacka([a[0]]); if (zn) { b.appendChild(zn); b.className = 'novinka'; } return b; }))];
 }
 var penize = null, penizeCas = 0;
+// ❤️ váha a spánek z iPhonu: posílá je Zkratka v telefonu, aplikace z plochy do Zdraví sama nesmí
+var telo = null, teloCas = 0, teloNavod = false;
+function nactiTelo() {
+  if (Date.now() - teloCas < 60000) return; teloCas = Date.now();
+  posli({ co: 'zdravi' }).then(function (j) { telo = j; ulozDopredu(); if (tab === 'zdravi') kresli(true); }).catch(function () { teloCas = 0; });
+}
+function hodMin(m) { return Math.floor(m / 60) + ' h ' + m % 60 + ' min'; }
+function kartyTelo() {
+  if (!telo) return [];
+  var v = telo.v, s = telo.s, o = [h2('Z iPhonu')], k = [];
+  function dl(n, a, p) { k.push(el('div', 'card', null, [el('span', 'dim', n), el('b', '', a), el('span', 'dim', p)])); }
+  if (v.length) {
+    var pv = v[v.length - 1], pred30 = v.filter(function (x) { return x[0] >= iso(den(-31)); })[0], r = pred30 ? Math.round((pv[1] - pred30[1]) * 10) / 10 : 0;
+    dl('Váha', String(pv[1]).replace('.', ',') + ' kg', !pred30 || pred30[0] === pv[0] ? datum(pv[0]) : (r > 0 ? '+' : '') + String(r).replace('.', ',') + ' kg od ' + datum(pred30[0]));
+  }
+  if (s.length) {
+    var ps = s[s.length - 1], t = s.filter(function (x) { return x[0] > iso(den(-7)); });
+    dl('Spánek', hodMin(ps[1]), t.length > 1 ? 'průměr ' + hodMin(Math.round(t.reduce(function (a, x) { return a + x[1]; }, 0) / t.length)) : 'noc na ' + datum(ps[0]));
+  }
+  if (k.length) o.push(el('div', 'dlaz', null, k));
+  if (telo.chyby && telo.chyby.length) o.push(el('p', 'dim', 'Něco z iPhonu nešlo přečíst (' + telo.chyby[0] + ').'));
+  if (telo.ts) o.push(btn('Načíst z iPhonu', 'cely', function () { teloCas = 0; location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Zdraví'); }), el('p', 'dim', 'Naposledy přišlo ' + kdy(telo.ts) + '.'));
+  else o.push(el('div', 'card', null, [el('p', '', 'Váhu a spánek sem umí poslat Zkratka v iPhonu. Založíš ji jednou.'), btn(teloNavod ? 'Skrýt návod' : 'Ukázat návod', 'cely', function () { teloNavod = !teloNavod; kresli(true); })]));
+  if (teloNavod && !telo.ts) o.push(el('div', 'card', null, [
+    btn('Zkopírovat adresu', 'hlavni cely', function () { navigator.clipboard.writeText(D.url.split('?')[0] + '?zd=' + telo.klic).then(function () { rekni('Adresa je zkopírovaná.'); }, function () { rekni('Zkopírovat to nejde.'); }); }),
+    el('ol', 'kroky', null, ['Otevři aplikaci Zkratky, ťukni na + a pojmenuj ji přesně Zdraví.',
+      'Přidej akci Najít vzorky zdraví. Typ: Hmotnost. Filtr: počáteční datum za posledních 30 dní.',
+      'Přidej ji ještě jednou. Typ: Spánek. Filtr: počáteční datum za posledních 7 dní.',
+      'Přidej akci Získat obsah URL, vlož zkopírovanou adresu. Metoda: POST. Tělo: JSON.',
+      'Do těla přidej 5 textových polí. Z váhy: vaha = Hodnota, vahaKdy = Počáteční datum. Ze spánku: spanek = Hodnota, spanekOd = Počáteční datum, spanekDo = Koncové datum.',
+      'Přidej akci Zobrazit výsledek, zkratku spusť a povol čtení Zdraví. Má se ukázat „Uloženo ✅“.'].map(function (x) { return el('li', '', x); })),
+    el('p', 'dim', 'Názvy se můžou v telefonu trochu lišit. Když něco nesedí, pošli snímek obrazovky Claudovi.')]));
+  return o;
+}
 function nactiPenize() {   // volá se už při ťuknutí na Aplikace; častěji než po minutě se neptá
   if (Date.now() - penizeCas < 60000) return; penizeCas = Date.now();
   posli({ co: 'penize' }).then(function (j) { penize = j; penize.cas = Date.now(); ulozDopredu(); if (tab === 'penize') kresli(true); })
@@ -643,9 +678,9 @@ function nactiKal(n) {
     .catch(function () { kalData[k].cas = 0; if (tab === 'kalendar') rekni('Kalendář se nenačetl.'); });
 }
 // poslední známé peníze a kalendář zůstávají v telefonu: ukážou se hned a čerstvé je vymění
-function ulozDopredu() { var k = iso(mesicOd(0)); try { localStorage.setItem('dopredu', JSON.stringify({ url: D.url, penize: penize, k: k, akce: (kalData[k] || {}).akce })); } catch (e) {} }
-function zDopredu(url) { try { var u = JSON.parse(localStorage.getItem('dopredu')); if (!u || u.url !== url) return; penize = u.penize; if (u.akce) kalData[u.k] = { cas: 0, akce: u.akce }; } catch (e) {} }
-function pripravAplikace() { zPrehledu = false; nactiNakup(); nactiPenize(); nactiPocasi(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
+function ulozDopredu() { var k = iso(mesicOd(0)); try { localStorage.setItem('dopredu', JSON.stringify({ url: D.url, telo: telo && { v: telo.v, s: telo.s, ts: telo.ts }, penize: penize, k: k, akce: (kalData[k] || {}).akce })); } catch (e) {} }
+function zDopredu(url) { try { var u = JSON.parse(localStorage.getItem('dopredu')); if (!u || u.url !== url) return; penize = u.penize; telo = u.telo || null; if (u.akce) kalData[u.k] = { cas: 0, akce: u.akce }; } catch (e) {} }
+function pripravAplikace() { zPrehledu = false; nactiTelo(); nactiNakup(); nactiPenize(); nactiPocasi(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
 setInterval(function () { if (document.visibilityState === 'visible') { if (tab === 'penize') nactiPenize(); if (tab === 'nakup' || nakOps.length) nactiNakup(); if (tab === 'kalendar') nactiKal(kalPosun); if (tab === 'dnes' || tab === 'pocasi') nactiPocasi(); } }, 15000);
 function strankaPenize() {
   nactiPenize();
@@ -839,7 +874,7 @@ function nastaveni() {
 }
 var TABY = [['dnes', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19', 'Přehled', strankaDnes], ['ukoly', 'M9 6h12M9 12h12M9 18h12M3 6l1.2 1.2L6.5 5M3 12l1.2 1.2L6.5 11M3 18l1.2 1.200L6.5 17', 'Úkoly', strankaUkoly], ['aplikace', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'Aplikace', strankaAplikace], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar], ['zpravy', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', 'Zprávy', strankaZpravy]];
 // ✨ co je nové a má se zkusit (23. 12. 2026): značka zmizí prvním otevřením. Nová věc = nový řádek, znovu upozornit = zvýšit číslo.
-var NOVE = { jina: [1, '„Jiná“ ukáže další věc. „Dnes ne“ ji schová do zítřka.'], nakup: [1, 'Zkus napsat dole jednu věc a odškrtnout ji.'], zdravi: [1, 'Tvoje tréninky a prohlídky na jednom místě.'], HouseholdAgent: [1, 'Zkus se zeptat, co uvařit z toho, co je doma.'], HealthAgent: [1, 'Zkus se zeptat na cvičení nebo spánek.'] }, noveVid = {};
+var NOVE = { jina: [1, '„Jiná“ ukáže další věc. „Dnes ne“ ji schová do zítřka.'], nakup: [1, 'Zkus napsat dole jednu věc a odškrtnout ji.'], zdravi: [2, 'Umí i váhu a spánek z iPhonu, návod je na stránce.'], HouseholdAgent: [1, 'Zkus se zeptat, co uvařit z toho, co je doma.'], HealthAgent: [1, 'Zkus se zeptat na cvičení nebo spánek.'] }, noveVid = {};
 try { noveVid = JSON.parse(localStorage.getItem('noveVid')) || {}; } catch (e) {}
 function jeNove(k) { return !!NOVE[k] && noveVid[k] !== NOVE[k][0]; }
 function znacka(ks) { return ks.some(jeNove) ? el('span', 'nove', 'NOVÉ') : null; }
@@ -894,6 +929,7 @@ function strankaNakup() { nactiNakup(); var c = el('div'); c.id = 'nakup'; setTi
 function pred(s) { var n = Math.round((den(0) - new Date(s + 'T00:00')) / 86400000); return n <= 0 ? 'dnes' : n === 1 ? 'včera' : 'před ' + n + ' dny'; }
 function strankaZdravi() {
   var z = d.zdravi, o = [btn('💚 Zeptat se na cvičení nebo zdraví', 'hlavni cely', function () { jdi('zpravy', 'HealthAgent'); })];
+  nactiTelo(); o = o.concat(kartyTelo());
   if (!z) return o.concat(el('p', 'dim', 'Čísla se ukážou, až je pošle počítač.'));
   if (z.tip) o.push(h2('Naposledy ti píše'), el('div', 'card', null, [el('div', 'dim', datum(z.tip[0])), el('p', '', z.tip[1])]));
   var max = Math.max.apply(0, z.tydny.map(function (x) { return x[1]; }).concat(1));
@@ -1022,7 +1058,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261223123913', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261223125716', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
