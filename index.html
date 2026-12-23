@@ -131,6 +131,7 @@
   .ava { flex: none; width: 48px; height: 48px; border-radius: 50%; background: var(--card2); font-size: 25px; line-height: 48px; text-align: center; } .ava.mala { width: 40px; height: 40px; line-height: 40px; font-size: 21px; }
   .hl { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; } .hl button { width: 46px; padding: 0; font-size: 26px; background: none; margin-left: -8px; } .hl h1 { font-size: 22px; } .hl .dim { font-size: 14px; } .hl svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; margin: auto; }
   .bub > b, .zpr > b { display: block; font-weight: 600; } .navrh { border-left: 3px solid var(--sun); } .navrh b { display: block; margin: 4px 0 6px; font-size: 18px; line-height: 1.3; }
+  .nakup { align-items: center; } .nakup .n { flex: 1; min-height: 44px; } .nakup .nsmaz { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; color: var(--dim); font-size: 15px; }
   /* vyřízené = jeden zašedlý řádek, otevře se ťuknutím; co čeká, má žlutý okraj */
   .vyr { display: block; width: 100%; background: none; text-align: left; min-height: 44px; padding: 8px 4px; margin: 0; color: var(--dim); font-size: 15px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .seda { opacity: .6; } .otev { border-left: 3px solid var(--sun); } .ozn { color: var(--sun); font-size: 13px; display: block; margin-bottom: 3px; }
@@ -425,7 +426,7 @@ var chat = [], cekam = 0, casovac = 0, videno = { vse: 0 };
 try { videno = JSON.parse(localStorage.getItem('videnoV')) || { vse: Math.max(+localStorage.getItem('videno') || 0, +localStorage.getItem('vidZpr') || 0) }; } catch (e) {}
 function odpovedi() { return chat.filter(function (m) { return m.kdo !== 'ja'; }); }
 var TYM = { AssistantAgent: ['👩‍💼', 'Sekretářka', 'zapíše, najde, předá'], TeamLeadAgent: ['🧭', 'Vedoucí týmu', 'rozdělí práci a zkontroluje ji'], AllForOneDirectorAgent: ['👔', 'Ředitel', 'hledá chyby a nápady'], ProblemSolverAgent: ['🧩', 'Řešitel', 'hledá příčinu, když něco nejde'],
-  EmailAgent: ['📬', 'Pošta', 'třídí e-maily'], PlannerAgent: ['📅', 'Plánovač', 'hlídá termíny'], GarbageAgent: ['♻️', 'Popelář', 'uklízí staré věci'], Hudba: ['🎸', 'Koncerty', 'hledá koncerty'], HealthAgent: ['💚', 'Zdraví', 'cvičení, spánek, pohoda · na zkoušku'] };
+  EmailAgent: ['📬', 'Pošta', 'třídí e-maily'], PlannerAgent: ['📅', 'Plánovač', 'hlídá termíny'], GarbageAgent: ['♻️', 'Popelář', 'uklízí staré věci'], Hudba: ['🎸', 'Koncerty', 'hledá koncerty'], HealthAgent: ['💚', 'Zdraví', 'cvičení, spánek, pohoda · na zkoušku'], HouseholdAgent: ['🏠', 'Domácnost', 'vaření, spíž a nákup'] };
 var KDO = { ja: 'AssistantAgent', sekretarka: 'AssistantAgent', vedouci: 'TeamLeadAgent', reditel: 'AllForOneDirectorAgent' }, vlakno = null, cele = {}, starsi = false;
 function jmeno(k) { return (TYM[KDO[k]] || TYM.AssistantAgent)[1]; }
 function odKoho(z) { var m = /^(?:📝 General\n)?(\w+) – /.exec(z.t); return m && TYM[m[1]] ? m[1] : /^📝 General · pošta/.test(z.t) ? 'EmailAgent' : /^📝 General/.test(z.t) ? 'AssistantAgent' : ''; }
@@ -521,7 +522,7 @@ function cekej() {   // ptá se každé 4 s, nejdéle 5 minut
   clearTimeout(casovac); var od = Date.now(), n = odpovedi().length ? odpovedi().slice(-1)[0].ts : 0; cekam = 1; kresliChat();
   (function ptej() { casovac = setTimeout(function () { posli({ co: 'chat' }).then(function (j) {
     chat = j.chat; var o = odpovedi().slice(-1)[0];
-    if (o && o.ts > n) { cekam = 0; kresliChat(); if (!document.getElementById('chat')) rekni(jmeno(o.kdo) + ': ' + o.t.slice(0, 120), 'Otevřít', function () { jdi('zpravy', o.ko || KDO[o.kdo]); }); nactiZpravy().catch(function () {}); posli({ co: 'stav' }).then(function (s) { if (s.data) { d = s.data; kresli(true); } }).catch(function () {}); return; }
+    if (o && o.ts > n) { cekam = 0; kresliChat(); if (tab === 'nakup' || o.ko === 'HouseholdAgent') posliNakup(); if (!document.getElementById('chat')) rekni(jmeno(o.kdo) + ': ' + o.t.slice(0, 120), 'Otevřít', function () { jdi('zpravy', o.ko || KDO[o.kdo]); }); nactiZpravy().catch(function () {}); posli({ co: 'stav' }).then(function (s) { if (s.data) { d = s.data; kresli(true); } }).catch(function () {}); return; }
     dal();
   }).catch(dal); }, 4000);
     function dal() { if (Date.now() - od < 300000) { kresliChat(); ptej(); } else { cekam = 0; kresliChat(); rekni('Odpověď ještě nepřišla. Až přijde, uvidíš ji tady.'); } }
@@ -561,7 +562,7 @@ function radekVlakna(e, jm, t, ts, n, ceka, fn) {
   b.appendChild(el('span', 'prave', null, [el('span', '', ts ? (iso(new Date(ts)) === iso(den(0)) ? cas(ts) : datum(iso(new Date(ts)))) : ''), ceka ? el('span', 'kolik ceka', ceka + ' čeká') : n ? el('span', 'kolik', n) : null])); return b;
 }
 // pevné pořadí: ředitel a sekretářka jsou vidět hned, ostatní až po rozkliknutí skupiny
-var SKUPINY = { vedeni: ['⭐', 'Vedoucí', 'rozdělují, řeší a uklízejí', ['TeamLeadAgent', 'ProblemSolverAgent', 'GarbageAgent']], tym: ['🤝', 'Tým', 'pošta, plánování, zdraví, koncerty', ['EmailAgent', 'PlannerAgent', 'HealthAgent', 'Hudba']] };
+var SKUPINY = { vedeni: ['⭐', 'Vedoucí', 'rozdělují, řeší a uklízejí', ['TeamLeadAgent', 'ProblemSolverAgent', 'GarbageAgent']], tym: ['🤝', 'Tým', 'pošta, plánování, zdraví, domácnost', ['EmailAgent', 'PlannerAgent', 'HealthAgent', 'HouseholdAgent', 'Hudba']] };
 function stavAgenta(a) { var v = vlaknoZprav(a), p = v[v.length - 1], o = otevrene(a), n = navrhy(a);
   return { ts: p && p.ts, n: nove(a), c: o.length + n.length, t: o.length ? o[0].t : n.length ? n[0].co : p ? (p.moje ? 'Ty: ' : '') + p.t : TYM[a][2] }; }
 function radekAgenta(a) { var s = stavAgenta(a), t = TYM[a]; return radekVlakna(t[0], t[1], s.t.replace(/\s+/g, ' '), s.ts, s.n, s.c, function () { jdi('zpravy', a); }); }
@@ -608,7 +609,7 @@ function strankaPocitac() {
 }
 // 📱 aplikace pro život; systém a zprávy sem nepatří
 function strankaAplikace() {
-  return [el('div', 'apky', null, APKY.map(function (a) { var b = btn('', '', function () { jdi(a[0]); }); b.appendChild(ikona(a[1])); b.appendChild(el('b', '', a[2])); b.appendChild(el('span', 'dim', a[4])); return b; }))];
+  return [el('div', 'apky', null, APKY.map(function (a) { var b = btn('', '', function () { jdi(a[0]); }); b.appendChild(ikona(a[1])); b.appendChild(el('b', '', a[2])); var kolik = a[0] === 'nakup' ? nakSeznam().filter(function (x) { return !x.h; }).length : 0; b.appendChild(el('span', 'dim', kolik ? 'dokoupit: ' + kolik : a[4])); return b; }))];
 }
 var penize = null, penizeCas = 0;
 function nactiPenize() {   // volá se už při ťuknutí na Aplikace; častěji než po minutě se neptá
@@ -626,8 +627,8 @@ function nactiKal(n) {
 // poslední známé peníze a kalendář zůstávají v telefonu: ukážou se hned a čerstvé je vymění
 function ulozDopredu() { var k = iso(mesicOd(0)); try { localStorage.setItem('dopredu', JSON.stringify({ url: D.url, penize: penize, k: k, akce: (kalData[k] || {}).akce })); } catch (e) {} }
 function zDopredu(url) { try { var u = JSON.parse(localStorage.getItem('dopredu')); if (!u || u.url !== url) return; penize = u.penize; if (u.akce) kalData[u.k] = { cas: 0, akce: u.akce }; } catch (e) {} }
-function pripravAplikace() { zPrehledu = false; nactiPenize(); nactiPocasi(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
-setInterval(function () { if (document.visibilityState === 'visible') { if (tab === 'penize') nactiPenize(); if (tab === 'kalendar') nactiKal(kalPosun); if (tab === 'dnes' || tab === 'pocasi') nactiPocasi(); } }, 15000);
+function pripravAplikace() { zPrehledu = false; nactiNakup(); nactiPenize(); nactiPocasi(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
+setInterval(function () { if (document.visibilityState === 'visible') { if (tab === 'penize') nactiPenize(); if (tab === 'nakup' || nakOps.length) nactiNakup(); if (tab === 'kalendar') nactiKal(kalPosun); if (tab === 'dnes' || tab === 'pocasi') nactiPocasi(); } }, 15000);
 function strankaPenize() {
   nactiPenize();
   if (!sch || !sch.kanaly) nactiZpravy().catch(function () {});
@@ -694,7 +695,7 @@ function nahravej(c, uvod) {
 }
 function poRec() { kresliListu(); kresliChat(); }   // stránka zůstane, kde je
 function konecNahravky(poslat) { if (rec && rec.r.state !== 'inactive') { rec.poslat = poslat; rec.r.stop(); } }
-function lista(popis, uvod, komu) { listaCfg = { popis: popis, uvod: uvod, komu: komu }; var l = el('div', 'lista'); naplnListu(l); return pevne('pata', l); }
+function lista(popis, uvod, komu, text) { listaCfg = { popis: popis, uvod: uvod, komu: komu, text: text }; var l = el('div', 'lista'); naplnListu(l); return pevne('pata', l); }
 function kresliListu() { var l = document.querySelector('.lista'); if (l) naplnListu(l); }
 function naplnListu(l) {
   l.textContent = ''; l.className = 'lista';
@@ -704,6 +705,7 @@ function naplnListu(l) {
   }
   var misto = tab + (vlakno || ''), t = el('textarea'), ted = cil || (listaCfg.komu ? listaCfg.komu() : null), m = mikrofon(ted, listaCfg.uvod), p = btn('', 'mik hlavni', function () {
     var text = t.value.trim(), c = ted; if (!text) return;
+    if (listaCfg.text) { t.value = ''; vyska(); listaCfg.text(text); return; }   // klávesnice zůstane, jde psát další
     psano[misto] = ''; cil = null; t.blur(); kresliListu();
     if (c && c.na.charAt(0) === 'n') {
       var n = d.napady.filter(function (x) { return x.id === c.na; })[0]; if (n) poslatNavrh(n, text); return;
@@ -714,6 +716,7 @@ function naplnListu(l) {
   if (cil) { var z = btn('✕', '', function () { cil = null; kresliListu(); }); z.setAttribute('aria-label', 'Zrušit odpověď'); l.appendChild(el('div', 'komu', null, [el('span', '', '↩ Odpověď ' + cil.jm), z])); }
   t.rows = 1; t.maxLength = 1500; t.placeholder = cil ? 'Odpověď…' : listaCfg.popis; t.setAttribute('aria-label', t.placeholder); t.value = psano[misto] || '';
   function vyska() { psano[misto] = t.value; p.hidden = !t.value.trim(); m.hidden = !p.hidden; t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }
+  if (listaCfg.text) { t.enterKeyHint = 'send'; t.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); p.click(); } }; }
   t.oninput = vyska; 
   p.onmousedown = function (e) { e.preventDefault(); };   // klávesnice nesmí zmizet dřív, než se ťuknutí počítá
   l.appendChild(el('div', 'rada', null, [t, m, p])); setTimeout(vyska);
@@ -728,6 +731,7 @@ function hlas() {
 }
 function obnov() {
   if (nacita) return;
+  if (tab === 'nakup') { posliNakup(); return; }
   if (tab === 'aplikace' || tab === 'penize') { penizeCas = 0; nactiPenize(); }
   if (tab === 'aplikace' || tab === 'kalendar') { var m = kalData[iso(mesicOd(tab === 'kalendar' ? kalPosun : 0))]; if (m) m.cas = 0; nactiKal(tab === 'kalendar' ? kalPosun : 0); }
   nactiPocasi(true); nacti(); posli({ co: 'obnov' }).then(function (j) {
@@ -816,6 +820,52 @@ function nastaveni() {
     h2('Aplikace'), el('div', 'card', null, [btn('Obnovit data z PC', 'cely', obnov), btn('Načíst aplikaci znovu', 'cely', function () { location.reload(); })])];
 }
 var TABY = [['dnes', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19', 'Přehled', strankaDnes], ['ukoly', 'M9 6h12M9 12h12M9 18h12M3 6l1.2 1.2L6.5 5M3 12l1.2 1.2L6.5 11M3 18l1.2 1.200L6.5 17', 'Úkoly', strankaUkoly], ['aplikace', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'Aplikace', strankaAplikace], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar], ['zpravy', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', 'Zprávy', strankaZpravy]];
+// 🛒 Nákup: ukáže se hned a jde odškrtávat i bez signálu. Změny čekají v telefonu a odešlou se, až to půjde.
+var nak = { p: [], casto: [] }, nakOps = [], nakBezi = false, nakCas = 0;
+try { var nu = JSON.parse(localStorage.getItem('nakup')); if (nu) { nak = nu.nak; nakOps = nu.ops; } } catch (e) {}
+// pořadí přibližně, jak jde člověk obchodem; co se nepozná, je v Ostatním
+var ODDELENI = [['🥦 Ovoce a zelenina', /jabl|banán|hrušk|citr[oó]n|limet|pomeranč|mandarin|hrozn|jahod|borův|malin|avok|rajč|okur|papri(?!ka mlet)|cibul|česnek|brambor|batát|mrk[ve]|salát|zelí|brokol|květák|špenát|houb|žampi|šiitake|zázvor|petržel|pažit|bylink|cuket|dýn|pór|ovoce|zelenin|chilli papr|edamame/i],
+  ['🥖 Pečivo', /chl[eé]b|rohlí|housk|pečiv|bagr?et|toust|tortil|vánočk|koláč|croissant/i], ['🥩 Maso a ryby', /mas[oa]\b|kuř|hověz|vepř|krůt|slanin|šunk|salám|párk|klobás|losos|tuňák|ryb|krevet|mlet[eé]/i],
+  ['🥛 Mléčné a vejce', /^(?!.*kokos).*mlék|jogurt|sýr|máslo|smetan|tvaroh|kefír|skyr|vejce|vajíč|mozzar|parmaz|eidam|feta/i], ['🧊 Mražené', /mražen|zmrzlin|nanuk|led\b/i],
+  ['🥤 Pití', /\bvod[ayu]\b|minerál|džus|limo|cola|kofol|piv|vín[oa]|káv|čaj|energ|sirup|matcha/i], ['🍫 Sladké a slané', /čokolá|sušenk|bonb|chips|brambůrk|oříšk|ořech|tyčink|popcorn|kešu|mandle/i],
+  ['🧴 Drogerie a domácnost', /papír|mýdl|šamp|sprch|zubn|pasta na zub|prací|praní|aviváž|jar\b|tablety|myčk|pytl|sáčk|houbičk|žárov|bateri|ubrous|kapesní|deodor|žiletk|čisti|savo|alobal|fólie|krém/i],
+  ['🥫 Trvanlivé', /rýž|těstov|špaget|nudl|mouk|cukr|sůl|soli|olej|ocet|omáčk|konzerv|fazol|čočk|cizrn|kokos|kečup|hořčic|majon|koření|paprika|pepř|vloč|müsli|med\b|džem|miso|sojov|sójov|nori|kari|tofu|droždí|prášek|dashi|mirin/i], ['📦 Ostatní', /./]];
+function ulozNak() { try { localStorage.setItem('nakup', JSON.stringify({ nak: nak, ops: nakOps })); } catch (e) {} }
+function nakSeznam() {   // co je u Googlu + co ještě čeká v telefonu
+  var p = nak.p.map(function (x) { return { id: x.id, t: x.t, h: x.h }; });
+  nakOps.forEach(function (o) {
+    var i = p.findIndex(function (x) { return x.id === o.id; });
+    if (o.o === 'add' && i < 0) p.push({ id: o.id, t: o.t }); else if (o.o === 'hot' && i >= 0) p[i].h = o.h ? 1 : 0; else if (o.o === 'del' && i >= 0) p.splice(i, 1); else if (o.o === 'uklid') p = p.filter(function (x) { return !x.h; });
+  }); return p;
+}
+function nakZmena(ops) { nakOps = nakOps.concat(ops); ulozNak(); kresliNakup(); posliNakup(); }
+function posliNakup() {
+  if (nakBezi || !D.url) return; nakBezi = true; nakCas = Date.now(); var n = Math.min(100, nakOps.length), ok = false;
+  posli({ co: 'nakup', ops: nakOps.slice(0, n) }).then(function (j) { ok = true; nakOps = nakOps.slice(n); nak = { p: j.p, casto: j.casto }; ulozNak(); }).catch(function () {})
+    .then(function () { nakBezi = false; kresliNakup(); if (tab === 'aplikace') kresli(true); if (ok && nakOps.length) posliNakup(); });
+}
+function nactiNakup() { if (nakOps.length || Date.now() - nakCas > 14000) posliNakup(); }
+window.addEventListener('online', function () { if (nakOps.length) posliNakup(); });
+function pridejNakup(text) {   // „mléko, rohlíky a vejce“ napsané čárkami nebo po řádcích = víc věcí
+  nakZmena(text.split(/\s*[,;\n]\s*/).filter(Boolean).slice(0, 40).map(function (x) { x = x.slice(0, 80); return { o: 'add', id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), t: x.charAt(0).toUpperCase() + x.slice(1) }; }));
+}
+function polozka(x) {
+  var fn = function () { nakZmena([{ o: 'hot', id: x.id, h: x.h ? 0 : 1 }]); }, k = btn('', 'kolo', fn), s = btn('✕', 'nsmaz', function () { nakZmena([{ o: 'del', id: x.id }]); rekni('Smazáno: ' + x.t.slice(0, 40), 'Vrátit', function () { pridejNakup(x.t); }); });
+  k.setAttribute('aria-label', (x.h ? 'Vrátit na seznam: ' : 'Do košíku: ') + x.t); s.setAttribute('aria-label', 'Smazat ' + x.t);
+  return el('div', 'radek nakup' + (x.h ? ' hot' : ''), null, [k, btn(x.t, 'n', fn), s]);
+}
+function kresliNakup() {
+  var c = document.getElementById('nakup'); if (!c) return; c.textContent = '';
+  var p = nakSeznam(), z = p.filter(function (x) { return !x.h; }), h = p.filter(function (x) { return x.h; }), kam = function (x) { return ODDELENI.findIndex(function (o) { return o[1].test(x.t); }); };
+  if (nakOps.length && !nakBezi) c.appendChild(el('p', 'dim', 'Bez spojení. Změny se odešlou samy.'));
+  if (!z.length) c.appendChild(el('div', 'card', h.length ? 'Všechno je v košíku. 🎉' : 'Nic není potřeba. Dole napiš nebo namluv, co dokoupit.'));
+  ODDELENI.forEach(function (o, i) { var r = z.filter(function (x) { return kam(x) === i; }); if (r.length) c.appendChild(el('div', 'card', null, [el('div', 'dim', o[0])].concat(r.map(polozka)))); });
+  var je = p.map(function (x) { return x.t.toLowerCase(); }), casto = nak.casto.filter(function (x) { return je.indexOf(x.toLowerCase()) < 0; });
+  if (casto.length) { c.appendChild(h2('Kupuješ často')); c.appendChild(el('div', 'cipy', null, casto.map(function (x) { return btn('+ ' + x, '', function () { pridejNakup(x); }); }))); }
+  if (h.length) { c.appendChild(h2('V košíku')); c.appendChild(el('div', 'card', null, h.map(polozka))); c.appendChild(btn('Hotovo, nakoupeno', 'cely', function () { nakZmena([{ o: 'uklid', id: 'uklid' }]); })); }
+  c.appendChild(btn('🏠 Co uvařit? Zeptat se Domácnosti', 'cely', function () { jdi('zpravy', 'HouseholdAgent'); }));
+}
+function strankaNakup() { nactiNakup(); var c = el('div'); c.id = 'nakup'; setTimeout(kresliNakup); return [c, lista('Co dokoupit… (víc věcí čárkou)', 'nakup', null, pridejNakup)]; }
 // 💚 Zdraví: čísla posílá PC z Honbu, tip píše agent Zdraví
 function pred(s) { var n = Math.round((den(0) - new Date(s + 'T00:00')) / 86400000); return n <= 0 ? 'dnes' : n === 1 ? 'včera' : 'před ' + n + ' dny'; }
 function strankaZdravi() {
@@ -832,7 +882,7 @@ function strankaZdravi() {
   radky('Prohlídky', z.kontroly.map(function (x) { return [x[0], (x[1] < iso(den(0)) ? 'termín byl ' : 'do ') + datum(x[1]) + ' ' + x[1].slice(0, 4)]; }));
   return o;
 }
-var APKY = [['posilovna', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', 'Posilovna', null, 'tréninky a série'], ['japonstina', 'M4 5c5 1.500 11 1.500 16 0M5 9.500h14M8 6v14M16 6v14', 'Japonština', null, 'karty a příběhy'], ['penize', 'M4 18l5-6 4 3 7-9M15 6h5v5', 'Peníze', strankaPenize, 'Trading a nákupy'], ['zdravi', 'M12 20C5 15 3 11 3 8a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3-2 7-9 12z', 'Zdraví', strankaZdravi, 'tréninky a prohlídky'], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar, 'co je v plánu'], ['pocasi', 'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.500 4.300 4.300 0 0 0 7 18M9 21v1M13 21v1M17 21v1', 'Počasí', strankaPocasi, 'hodiny, dny, varování']];
+var APKY = [['posilovna', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', 'Posilovna', null, 'tréninky a série'], ['japonstina', 'M4 5c5 1.500 11 1.500 16 0M5 9.500h14M8 6v14M16 6v14', 'Japonština', null, 'karty a příběhy'], ['nakup', 'M3 4h2.500l2 11h10l2-8H6.500M9 19.500v.1M16 19.500v.1', 'Nákup', strankaNakup, 'co dokoupit'], ['penize', 'M4 18l5-6 4 3 7-9M15 6h5v5', 'Peníze', strankaPenize, 'Trading a nákupy'], ['zdravi', 'M12 20C5 15 3 11 3 8a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3-2 7-9 12z', 'Zdraví', strankaZdravi, 'tréninky a prohlídky'], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar, 'co je v plánu'], ['pocasi', 'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.500 4.300 4.300 0 0 0 7 18M9 21v1M13 21v1M17 21v1', 'Počasí', strankaPocasi, 'hodiny, dny, varování']];
 var MISTA = TABY.concat(APKY);
 // 🏋🇯🇵 vlastní stránky z Googlu v rámu. Zůstávají otevřené i na jiné záložce (běží stopky) a uložené v telefonu, takže jdou i bez signálu.
 var ramy = {};
@@ -870,7 +920,7 @@ function kresli(samo) {
   app.textContent = '';
   var vrch = el('div', tab === 'dnes' ? 'vrch' : ''); vrch.id = 'vrch'; (tab === 'dnes' ? app : hlava).appendChild(vrch);
   if (tab === 'dnes') vrch.appendChild(ja(h < 10 ? '朝' : h < 18 ? '昼' : '夜', 'doba'));
-  if (tab === 'zpravy' && vlakno) vrch.appendChild(hlavickaVlakna()); else if (tab === 'penize' || tab === 'pocasi' || tab === 'zdravi') { var zp = btn('‹', '', function () { jdi(tab === 'pocasi' && zPrehledu ? 'dnes' : 'aplikace'); }); zp.setAttribute('aria-label', 'Zpět'); vrch.appendChild(el('div', 'hl', null, [zp, el('h1', '', t[2]), ob])); ob.style.marginLeft = 'auto'; } else vrch.appendChild(el('header', '', null, [el('div', '', null, [tab === 'dnes' ? el('div', 'dim', 'AllForOneMobileApp') : null, el('h1', '', tab !== 'dnes' ? t[2] : h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer'),
+  if (tab === 'zpravy' && vlakno) vrch.appendChild(hlavickaVlakna()); else if (tab === 'penize' || tab === 'pocasi' || tab === 'zdravi' || tab === 'nakup') { var zp = btn('‹', '', function () { jdi(tab === 'pocasi' && zPrehledu ? 'dnes' : 'aplikace'); }); zp.setAttribute('aria-label', 'Zpět'); vrch.appendChild(el('div', 'hl', null, [zp, el('h1', '', t[2]), ob])); ob.style.marginLeft = 'auto'; } else vrch.appendChild(el('header', '', null, [el('div', '', null, [tab === 'dnes' ? el('div', 'dim', 'AllForOneMobileApp') : null, el('h1', '', tab !== 'dnes' ? t[2] : h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer'),
     el('div', 'dim', DNY[x.getDay()] + ' ' + x.getDate() + '. ' + (x.getMonth() + 1) + '.' + svatek()), tab !== 'dnes' && tab !== 'ukoly' ? null : el('div', 'dim', 'Úkoly z PC: ' + (iso(new Date(d.kdy)) === iso(x) ? '' : datum(iso(new Date(d.kdy))) + ' ') + cas(d.kdy))]), ob]));
   t[3]().forEach(function (e) { (e.kam === 'hlava' ? hlava : e.kam === 'pata' ? pata : app).appendChild(e); });
   app.scrollTop = y;
@@ -946,7 +996,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261223114929', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261223121027', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
