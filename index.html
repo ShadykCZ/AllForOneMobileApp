@@ -86,6 +86,11 @@
   button, textarea, .volby input { border-radius: 6px; }
   .vrch .cisla { gap: 0; margin-top: 16px; } .vrch .cisla .card { background: none; border: 0; border-left: 1px solid #ffffff26; border-radius: 0; padding: 2px 8px; } .vrch .cisla .card:first-child { border-left: 0; }
   .cisla b { font-size: 27px; font-weight: 500; }
+  .cisla button.card { position: relative; font: inherit; color: inherit; min-height: 0; } .cisla .pocet { right: 4px; margin: 0; background: var(--acc2, #f0b04a); color: #1b1608; }
+  .pozor { background: #f0b04a22; border: 1px solid #f0b04a88; text-align: left; margin-top: 14px; }
+  .tedp { display: flex; align-items: center; gap: 16px; } .velky { font-size: 58px; line-height: 1; } .poz { border-color: #f0b04a88; }
+  .hodiny { display: flex; gap: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; } .hodiny > div { display: grid; gap: 4px; justify-items: center; flex: none; min-width: 40px; } .hodiny .ob { font-size: 22px; } .dest { color: #7fb4ff; font-size: 13px; min-height: 17px; }
+  .denp { display: grid; grid-template-columns: 74px 28px 42px 34px 1fr 34px; align-items: center; gap: 6px; padding: 9px 0; } .denp > .dim, .denp > b { text-align: right; } .pruh { position: relative; height: 5px; border-radius: 3px; background: #ffffff1a; } .pruh i { position: absolute; top: 0; bottom: 0; min-width: 5px; border-radius: 3px; background: linear-gradient(90deg, #7fb4ff, #f0b04a); }
   header button { padding: 0; width: 46px; flex: none; }
   header svg { display: block; margin: auto; }
   .hot .kolo::before { content: "済"; background: #b8402f; border-color: #b8402f; border-radius: 5px; color: #fff; font: 600 15px/20px 'Noto Serif CJK JP', 'Yu Mincho', serif; transform: rotate(-5deg); }
@@ -222,16 +227,105 @@ function svatek() {
   return a ? ' · svátek má ' + a.t : '';
 }
 function kc(n) { return Math.round(n).toLocaleString('cs-CZ') + ' Kč'; }
+// ⛅ Počasí: podle polohy telefonu, když ji povolí, jinak doma. Poloha se zaokrouhlí asi na kilometr a jde jen službě s předpovědí.
+var MESTA = [['Praha', 50.08, 14.43], ['Brno', 49.2, 16.61], ['Ostrava', 49.83, 18.28], ['Plzeň', 49.74, 13.38], ['Liberec', 50.77, 15.06], ['Olomouc', 49.59, 17.25], ['České Budějovice', 48.97, 14.47], ['Hradec Králové', 50.21, 15.83], ['Ústí nad Labem', 50.66, 14.03], ['Pardubice', 50.04, 15.78], ['Zlín', 49.22, 17.66], ['Karlovy Vary', 50.23, 12.87], ['Vídeň', 48.21, 16.37], ['Linec', 48.31, 14.29], ['Bratislava', 48.15, 17.11]];
+// jen velká města: kód je veřejný, menší místa kolem domova sem nepatří
+var pocasiCas = 0, zPrehledu = false, podlePolohy = false;
+try { podlePolohy = localStorage.getItem('poloha') === '1'; } catch (e) {}
+function nazevMista(a, b) {
+  var n = MESTA.map(function (m) { return [m[0], Math.hypot((m[1] - a) * 111, (m[2] - b) * 111 * Math.cos(a * Math.PI / 180))]; }).sort(function (x, y) { return x[1] - y[1]; })[0];
+  if (Math.hypot((d.misto[0] - a) * 111, (d.misto[1] - b) * 73) < 5) return 'doma';
+  return n[1] < 9 ? n[0] : n[1] < 60 ? n[0] + ', ' + Math.round(n[1]) + ' km' : 'tady';
+}
+function kdeJsem(hned) {
+  var doma = { a: d.misto[0], b: d.misto[1], n: 'doma' };
+  if (!podlePolohy || !navigator.geolocation) return Promise.resolve(doma);
+  return new Promise(function (ok) {
+    navigator.geolocation.getCurrentPosition(function (p) { var a = +p.coords.latitude.toFixed(2), b = +p.coords.longitude.toFixed(2); ok({ a: a, b: b, n: nazevMista(a, b), gps: 1 }); },
+      function (e) { doma.chyba = e.code === 1 ? 'Poloha není povolená, ukazuju počasí doma.' : 'Polohu se nepovedlo zjistit, ukazuju počasí doma.'; ok(doma); }, { maximumAge: hned ? 0 : 1200000, timeout: 12000 });
+  });
+}
+function nactiPocasi(hned) {
+  if (!hned && Date.now() - pocasiCas < 600000) return; pocasiCas = Date.now();
+  return kdeJsem(hned).then(function (m) {
+    return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + m.a + '&longitude=' + m.b + '&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,snowfall,wind_gusts_10m&timezone=auto&timeformat=unixtime&forecast_days=7')
+      .then(function (r) { return r.json(); }).then(function (j) {
+        var h = j.hourly;
+        vzduch = { m: m, kdy: Date.now(), t: j.current.temperature_2m, k: j.current.weather_code, h: h.time.map(function (x, i) { return [x * 1000, h.temperature_2m[i], h.precipitation[i] || 0, h.precipitation_probability[i] || 0, h.weather_code[i], h.snowfall[i] || 0, h.wind_gusts_10m[i] || 0]; }) };
+        uloz(); kresli(true);
+      });
+  }).catch(function () { pocasiCas = 0; });
+}
+function obr(k) { return k < 2 ? '☀️' : k < 4 ? '⛅' : k < 50 ? '🌫️' : k < 70 || (k > 79 && k < 83) ? '🌧️' : k < 90 ? '🌨️' : '⛈️'; }
+// počasí po dnech, z dneška jen to, co ještě přijde
+function dnyPocasi(v) {
+  var ven = [];
+  for (var i = 0; i < 7; i++) {
+    var od = den(i).getTime(), po = den(i + 1).getTime(), h = v.h.filter(function (x) { return x[0] >= od && x[0] < po && x[0] > Date.now() - 3600000; }); if (!h.length) continue;
+    var sl = function (n) { return h.map(function (x) { return x[n]; }); }, soucet = function (n) { return sl(n).reduce(function (a, b) { return a + b; }, 0); };
+    var mokro = h.filter(function (x) { return x[2] >= 0.2 && x[3] >= 40; }), poledne = h.reduce(function (a, x) { return Math.abs(x[0] - od - 50400000) < Math.abs(a[0] - od - 50400000) ? x : a; });
+    ven.push({ i: i, od: od, h: h, min: Math.round(Math.min.apply(0, sl(1))), max: Math.round(Math.max.apply(0, sl(1))), mm: soucet(2), snih: soucet(5), vitr: Math.max.apply(0, sl(6)), sance: Math.max.apply(0, sl(3)), mokro: mokro[0] && mokro[0][0], k: mokro.length > 2 ? Math.max.apply(0, mokro.map(function (x) { return x[4]; })) : poledne[4] });
+  }
+  return ven;
+}
+// na co si dát pozor dnes a další dva dny: [obrázek, text]
+function varovani(v) {
+  var ven = [];
+  dnyPocasi(v).filter(function (x) { return x.i < 3; }).forEach(function (x) {
+    var kdy_ = x.i === 0 ? 'Dnes' : x.i === 1 ? 'Zítra' : 'Pozítří', prvni = function (f) { var y = x.h.filter(f)[0]; return y && kdy_ + ' od ' + cas(y[0]) + ' '; };
+    var bourka = prvni(function (y) { return y[4] >= 95; }), led = prvni(function (y) { return [56, 57, 66, 67].indexOf(y[4]) >= 0; });
+    if (bourka) ven.push(['⛈️', bourka + 'bouřky']);
+    if (led) ven.push(['🧊', led + 'mrznoucí déšť, bude klouzat']);
+    if (x.snih >= 3) ven.push(['❄️', kdy_ + ' napadne asi ' + Math.round(x.snih) + ' cm sněhu']);
+    else if (x.mm >= 10) ven.push(['🌧️', (x.mokro ? kdy_ + ' od ' + cas(x.mokro) : kdy_) + ' hodně deště, asi ' + Math.round(x.mm) + ' mm']);
+    if (x.vitr >= 65) ven.push(['💨', kdy_ + ' silný vítr, nárazy ' + Math.round(x.vitr) + ' km/h']);
+    if (x.min <= -12) ven.push(['🥶', kdy_ + ' silný mráz, ' + x.min + '°']);
+    if (x.max >= 33) ven.push(['🥵', kdy_ + ' velké vedro, ' + x.max + '°']);
+  });
+  return ven;
+}
+// jedna krátká věta: co se změní nejdřív (šipka = kam to jde)
+function vyhled(v) {
+  var ted = Date.now(), h = v.h.filter(function (x) { return x[0] > ted - 3600000 && x[0] < ted + 64800000; }), mokro = function (x) { return x[2] >= 0.2 && x[3] >= 40; }; if (!h.length) return 'počasí';
+  var zmena = h.filter(function (x) { return mokro(x) !== mokro(h[0]); })[0], dny = dnyPocasi(v);
+  if (zmena) return mokro(h[0]) ? '↗ sucho od ' + cas(zmena[0]) : '↘ ' + obr(zmena[4]) + ' od ' + cas(zmena[0]);
+  if (mokro(h[0])) return '→ pořád mokro';
+  var z = dny.filter(function (x) { return x.i === 1; })[0], dn = v.h.filter(function (x) { return x[0] >= den(0).getTime() && x[0] < den(1).getTime(); }).reduce(function (m, x) { return Math.max(m, x[1]); }, -99);
+  return !z ? 'počasí' : (z.max - dn >= 2 ? '↗' : z.max - dn <= -2 ? '↘' : '→') + ' zítra ' + z.max + '°';
+}
+function strankaPocasi() {
+  nactiPocasi();
+  var v = vzduch, o = [], zap = btn(podlePolohy ? 'Ukazovat jen počasí doma' : '📍 Podle toho, kde jsem', podlePolohy ? 'cely' : 'hlavni cely', function () {
+    podlePolohy = !podlePolohy; try { localStorage.setItem('poloha', podlePolohy ? '1' : ''); } catch (e) {}
+    rekni(podlePolohy ? 'Zjišťuju, kde jsi…' : 'Počasí je teď vždy z domova.'); kresli(); nactiPocasi(true);
+  });
+  if (!v) return [el('p', 'dim', 'Načítám počasí…'), zap];
+  var dny = dnyPocasi(v), var_ = varovani(v), lo = Math.min.apply(0, dny.map(function (x) { return x.min; })), hi = Math.max.apply(0, dny.map(function (x) { return x.max; })), roz = Math.max(1, hi - lo);
+  o.push(el('div', 'card tedp', null, [el('span', 'velky', obr(v.k)), el('div', '', null, [el('b', 'castka', Math.round(v.t) + '°'), el('div', 'dim', '📍 ' + v.m.n + ' · ' + cas(v.kdy)), el('div', '', vyhled(v))])]));
+  if (v.m.chyba) o.push(el('p', 'dim', v.m.chyba + ' Povolíš ji v nastavení iPhonu u Safari nebo u téhle aplikace.'));
+  if (var_.length) o.push(h2('Pozor'), el('div', 'card poz', null, var_.map(function (x) { return el('div', 'radek', null, [el('span', '', x[0]), el('div', '', x[1])]); })));
+  o.push(h2('Nejbližší hodiny'), el('div', 'card hodiny', null, v.h.filter(function (x) { return x[0] > Date.now() - 3600000; }).slice(0, 24).map(function (x) {
+    return el('div', '', null, [el('span', 'dim', new Date(x[0]).getHours() + ':00'), el('span', 'ob', obr(x[4])), el('b', '', Math.round(x[1]) + '°'), el('span', 'dest', x[3] >= 20 ? x[3] + '\u00a0%' : '')]); })));
+  o.push(h2('Další dny'), el('div', 'card', null, dny.map(function (x) {
+    var p = el('i'); p.style.left = (x.min - lo) / roz * 100 + '%'; p.style.right = (hi - x.max) / roz * 100 + '%';
+    return el('div', 'denp', null, [el('span', '', x.i === 0 ? 'Dnes' : x.i === 1 ? 'Zítra' : DNY[new Date(x.od).getDay()]), el('span', '', obr(x.k)), el('span', 'dest', x.sance >= 20 ? x.sance + '\u00a0%' : ''), el('span', 'dim', x.min + '°'), el('div', 'pruh', null, [p]), el('b', '', x.max + '°')]); })));
+  o.push(zap); return o;
+}
+function kartaPocasi() {
+  var v = vzduch, poz = v ? varovani(v) : [], b = btn('', 'card', function () { zPrehledu = true; jdi('pocasi'); });
+  b.appendChild(el('b', '', v ? obr(v.k) + ' ' + Math.round(v.t) + '°' : '–')); b.appendChild(el('span', 'dim', v ? vyhled(v) : 'počasí'));
+  if (poz.length) b.appendChild(el('span', 'pocet', '!')); b.setAttribute('aria-label', 'Počasí' + (v ? ' ' + Math.round(v.t) + ' stupňů, ' + vyhled(v) : '') + poz.map(function (x) { return '. Pozor: ' + x[1]; }).join('')); return b;
+}
 function strankaDnes() {
   var h = new Date().getHours(), vecer = h >= 18, o = [], u = otevrene(), r = d.rano || {};
   var vec = u.filter(function (x) { return x.id === r.id; })[0], krok = vec && r.krok;
   if (!vec) vec = u.slice().sort(function (a, b) { return b.d - a.d; })[0];
-  var w = vzduch && vzduch[vecer ? 1 : 0];
   document.getElementById('vrch').appendChild(el('div', 'cisla', null, [
-    el('div', 'card', null, [el('b', '', w ? w[0] + ' ' + w[1] + '°' : '–'), el('span', 'dim', w ? (vecer ? 'zítra, ' : '') + 'déšť ' + w[2] + '\u00a0%' : 'počasí')]),
+    kartaPocasi(),
     el('div', 'card', null, [el('b', '', String(u.length)), el('span', 'dim', 'úkolů')]),
     el('div', 'card', null, [el('b', '', zive ? String(zive.posta) : '–'), el('span', 'dim', 'nová pošta')])]));
   var kp = kartaPush(); if (kp) o.push(kp);
+  var poz = vzduch ? varovani(vzduch) : []; if (poz.length) o.push(btn(poz[0][0] + ' ' + poz[0][1] + (poz.length > 1 ? ' (a další ' + (poz.length - 1) + ')' : ''), 'cely pozor', function () { zPrehledu = true; jdi('pocasi'); }));
   if (vec) o.push(h2('Jedna důležitá věc'), el('div', 'card hero', null, [el('b', '', vec.n), krok ? el('p', 'dim', 'První krok: ' + krok) : null,
     btn('✔ Hotovo', 'hlavni cely', function () { hotovo(vec); })]));
   o = o.concat(vecer ? kalendar(1, 'Zítra').concat(kalendar(0, 'Dnes')) : kalendar(0, 'Dnes').concat(kalendar(1, 'Zítra')));
@@ -455,8 +549,8 @@ function nactiKal(n) {
 // poslední známé peníze a kalendář zůstávají v telefonu: ukážou se hned a čerstvé je vymění
 function ulozDopredu() { var k = iso(mesicOd(0)); try { localStorage.setItem('dopredu', JSON.stringify({ url: D.url, penize: penize, k: k, akce: (kalData[k] || {}).akce })); } catch (e) {} }
 function zDopredu(url) { try { var u = JSON.parse(localStorage.getItem('dopredu')); if (!u || u.url !== url) return; penize = u.penize; if (u.akce) kalData[u.k] = { cas: 0, akce: u.akce }; } catch (e) {} }
-function pripravAplikace() { nactiPenize(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
-setInterval(function () { if (document.visibilityState === 'visible') { if (tab === 'penize') nactiPenize(); if (tab === 'kalendar') nactiKal(kalPosun); } }, 15000);
+function pripravAplikace() { zPrehledu = false; nactiPenize(); nactiPocasi(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
+setInterval(function () { if (document.visibilityState === 'visible') { if (tab === 'penize') nactiPenize(); if (tab === 'kalendar') nactiKal(kalPosun); if (tab === 'dnes' || tab === 'pocasi') nactiPocasi(); } }, 15000);
 function strankaPenize() {
   nactiPenize();
   if (!sch || !sch.kanaly) nactiZpravy().catch(function () {});
@@ -559,7 +653,7 @@ function obnov() {
   if (nacita) return;
   if (tab === 'aplikace' || tab === 'penize') { penizeCas = 0; nactiPenize(); }
   if (tab === 'aplikace' || tab === 'kalendar') { var m = kalData[iso(mesicOd(tab === 'kalendar' ? kalPosun : 0))]; if (m) m.cas = 0; nactiKal(tab === 'kalendar' ? kalPosun : 0); }
-  nacti(); posli({ co: 'obnov' }).then(function (j) {
+  nactiPocasi(true); nacti(); posli({ co: 'obnov' }).then(function (j) {
     if (!j.pc) { rekni('PC je vypnuté. Kalendář, počasí a pošta jsou čerstvé.'); return; }
     rekni('Obnovuju…'); var n = 0, kdy = d.kdy;
     (function ptej() { setTimeout(function () { posli({ co: 'stav' }).then(function (s) {
@@ -570,10 +664,7 @@ function obnov() {
 function nacti() {
   nacita = true;
   posli({ co: 'zive' }).then(function (j) { zive = j; if (j.zpravy) { sch = sch || {}; sch.zpravy = j.zpravy; if (j.kanaly) sch.kanaly = j.kanaly; } if (!cekam && j.chat) { chat = j.chat; kresliChat(); } }).catch(function () {}).then(function () { nacita = false; uloz(); kresli(true); });
-  fetch('https://api.open-meteo.com/v1/forecast?latitude=' + d.misto[0] + '&longitude=' + d.misto[1] + '&daily=weather_code,temperature_2m_max,precipitation_probability_max&timezone=Europe%2FPrague&forecast_days=2')
-    .then(function (r) { return r.json(); }).then(function (j) {
-      vzduch = [0, 1].map(function (i) { var k = j.daily.weather_code[i]; return [k < 2 ? '☀' : k < 4 ? '⛅' : k < 50 ? '🌫' : k < 70 || (k > 79 && k < 83) ? '🌧' : k < 90 ? '🌨' : '⛈', Math.round(j.daily.temperature_2m_max[i]), j.daily.precipitation_probability_max[i] || 0]; }); uloz(); kresli(true);
-    }).catch(function () {});
+  nactiPocasi();
 }
 // 🛠 Systém: strom agentů, diagnostika a nastavení aplikace. Rozmístění počítá d3-hierarchy, takže se čtverečky nepřekryjí.
 var cast = 'agenti', agent = null;
@@ -648,7 +739,7 @@ function nastaveni() {
     h2('Aplikace'), el('div', 'card', null, [btn('Obnovit data z PC', 'cely', obnov), btn('Načíst aplikaci znovu', 'cely', function () { location.reload(); })])];
 }
 var TABY = [['dnes', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19', 'Přehled', strankaDnes], ['ukoly', 'M9 6h12M9 12h12M9 18h12M3 6l1.2 1.2L6.5 5M3 12l1.2 1.2L6.5 11M3 18l1.2 1.200L6.5 17', 'Úkoly', strankaUkoly], ['aplikace', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'Aplikace', strankaAplikace], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar], ['zpravy', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', 'Zprávy', strankaZpravy]];
-var APKY = [['posilovna', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', 'Posilovna', null, 'tréninky a série'], ['japonstina', 'M4 5c5 1.500 11 1.500 16 0M5 9.500h14M8 6v14M16 6v14', 'Japonština', null, 'karty a příběhy'], ['penize', 'M4 18l5-6 4 3 7-9M15 6h5v5', 'Peníze', strankaPenize, 'Trading a nákupy'], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar, 'co je v plánu']];
+var APKY = [['posilovna', 'M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12', 'Posilovna', null, 'tréninky a série'], ['japonstina', 'M4 5c5 1.500 11 1.500 16 0M5 9.500h14M8 6v14M16 6v14', 'Japonština', null, 'karty a příběhy'], ['penize', 'M4 18l5-6 4 3 7-9M15 6h5v5', 'Peníze', strankaPenize, 'Trading a nákupy'], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar, 'co je v plánu'], ['pocasi', 'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.500 4.300 4.300 0 0 0 7 18M9 21v1M13 21v1M17 21v1', 'Počasí', strankaPocasi, 'hodiny, dny, varování']];
 var MISTA = TABY.concat(APKY);
 // 🏋🇯🇵 vlastní stránky z Googlu v rámu. Zůstávají otevřené i na jiné záložce (běží stopky) a uložené v telefonu, takže jdou i bez signálu.
 var ramy = {};
@@ -686,7 +777,7 @@ function kresli(samo) {
   app.textContent = '';
   var vrch = el('div', tab === 'dnes' ? 'vrch' : ''); vrch.id = 'vrch'; (tab === 'dnes' ? app : hlava).appendChild(vrch);
   if (tab === 'dnes') vrch.appendChild(ja(h < 10 ? '朝' : h < 18 ? '昼' : '夜', 'doba'));
-  if (tab === 'zpravy' && vlakno) vrch.appendChild(hlavickaVlakna()); else if (tab === 'penize') { var zp = btn('‹', '', function () { jdi('aplikace'); }); zp.setAttribute('aria-label', 'Zpět na aplikace'); vrch.appendChild(el('div', 'hl', null, [zp, el('h1', '', t[2]), ob])); ob.style.marginLeft = 'auto'; } else vrch.appendChild(el('header', '', null, [el('div', '', null, [tab === 'dnes' ? el('div', 'dim', 'AllForOneMobileApp') : null, el('h1', '', tab !== 'dnes' ? t[2] : h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer'),
+  if (tab === 'zpravy' && vlakno) vrch.appendChild(hlavickaVlakna()); else if (tab === 'penize' || tab === 'pocasi') { var zp = btn('‹', '', function () { jdi(tab === 'pocasi' && zPrehledu ? 'dnes' : 'aplikace'); }); zp.setAttribute('aria-label', 'Zpět'); vrch.appendChild(el('div', 'hl', null, [zp, el('h1', '', t[2]), ob])); ob.style.marginLeft = 'auto'; } else vrch.appendChild(el('header', '', null, [el('div', '', null, [tab === 'dnes' ? el('div', 'dim', 'AllForOneMobileApp') : null, el('h1', '', tab !== 'dnes' ? t[2] : h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer'),
     el('div', 'dim', DNY[x.getDay()] + ' ' + x.getDate() + '. ' + (x.getMonth() + 1) + '.' + svatek()), tab !== 'dnes' && tab !== 'ukoly' ? null : el('div', 'dim', 'Úkoly z PC: ' + (iso(new Date(d.kdy)) === iso(x) ? '' : datum(iso(new Date(d.kdy))) + ' ') + cas(d.kdy))]), ob]));
   t[3]().forEach(function (e) { (e.kam === 'hlava' ? hlava : e.kam === 'pata' ? pata : app).appendChild(e); });
   app.scrollTop = y;
@@ -712,7 +803,7 @@ function uloz() { try { localStorage.setItem('posledni', JSON.stringify({ url: D
 function zPameti(url) {
   try {
     var u = JSON.parse(localStorage.getItem('posledni') || 'null'); if (!u || u.url !== url || !u.d) return false;
-    d = u.d; vapid = u.vapid; maPush = u.maPush; if (u.den === iso(den(0))) { zive = u.zive; vzduch = u.vzduch; }   // kalendář a počasí jen dnešní
+    d = u.d; vapid = u.vapid; maPush = u.maPush; if (u.den === iso(den(0))) { zive = u.zive; if (u.vzduch && u.vzduch.h) vzduch = u.vzduch; }   // kalendář a počasí jen dnešní
     return true;
   } catch (e) { return false; }
 }
@@ -762,7 +853,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261223105252', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261223105749', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
