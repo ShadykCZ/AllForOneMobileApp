@@ -190,6 +190,7 @@ function svatek() {
   var a = ((zive || {}).akce || []).filter(function (a) { return a.kal.indexOf('Jména') >= 0 && a.od <= Date.now() && a.konec > Date.now(); })[0];
   return a ? ' · svátek má ' + a.t : '';
 }
+function kc(n) { return Math.round(n).toLocaleString('cs-CZ') + ' Kč'; }
 function strankaDnes() {
   var h = new Date().getHours(), vecer = h >= 18, o = [], u = otevrene(), r = d.rano || {};
   var vec = u.filter(function (x) { return x.id === r.id; })[0], krok = vec && r.krok;
@@ -207,6 +208,9 @@ function strankaDnes() {
   if (r.hlas) o.push(h2('Ranní zpráva'), el('div', 'card', null, [el('p', 'dim', 'Na ' + datum(r.den) + ' · ' + r.delka + ' s'), btn(hraje ? '■ Zastavit' : '▶ Přehrát', 'cely', hlas),
     r.text ? btn(textHlasu ? 'Skrýt text' : 'Ukázat text', 'cely', function () { textHlasu = !textHlasu; kresli(); }) : null, r.text && textHlasu ? el('p', 'text', r.text) : null]));
   if (d.posta.length) o.push(h2('Důležitá pošta'), el('div', 'card', null, d.posta.map(function (p) { return el('div', 'radek', null, [el('div', '', p)]); })));
+  var nk = d.nakupy;
+  if (nk && nk.o.length) o.push(h2('Nákupy z e-mailů'), el('div', 'card', null, [el('p', 'dim', 'Tento měsíc ' + kc(nk.mesic))].concat(nk.o.map(function (x) {
+    return el('div', 'radek', null, [el('div', '', null, [el('div', '', x[1] + (x[3] ? ' · ' + kc(x[3]) : '')), el('div', 'dim', datum(x[0]) + (x[2] ? ' · ' + x[2] : ''))])]); }))));
   if (d.hotovo.length) o.push(h2('Dnes hotovo: ' + d.hotovo.length), el('div', 'card', null, d.hotovo.map(function (p) { return el('div', 'radek', null, [el('span', '', '✔'), el('div', 'dim', p)]); })));
   return o;
 }
