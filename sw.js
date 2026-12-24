@@ -7,15 +7,15 @@ self.addEventListener('push', function (e) {
     return Promise.all(j.oznam.map(function (o) {
       return self.registration.getNotifications({ tag: String(o.ts) }).catch(function () { return []; }).then(function (s) {   // už zobrazené se nahradí, ať tam není dvakrát
         s.forEach(function (x) { x.close(); });
-        return self.registration.showNotification(o.n, { body: o.t, tag: String(o.ts), icon: 'ikona.png', silent: !!o.znovu, data: { k: o.k } });
+        return self.registration.showNotification(o.n, { body: o.t, tag: String(o.ts), icon: 'ikona.png', silent: !!o.znovu, data: { k: o.k, z: o.ts } });
       });
     }));
-  }).catch(function () { return self.registration.showNotification('AllForOneMobileApp', { body: 'Něco nového, otevři aplikaci.', tag: 'dnes', icon: 'ikona.png' }); }));   // iPhone vyžaduje oznámení pokaždé
+  }).catch(function () { return self.registration.showNotification('AllForOneMobileApp', { body: 'Něco nového, otevři aplikaci.', tag: 'dnes', icon: 'ikona.png', data: { k: 'zpravy' } }); }));   // iPhone vyžaduje oznámení pokaždé
 });
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   // cíl si aplikace vyzvedne z paměti telefonu: funguje, i když byla zavřená (iPhone adresu při otevření někdy zahodí)
-  var kam = caches.open('dnes').then(function (c) { return c.put('kam', new Response(JSON.stringify({ k: (e.notification.data || {}).k || '', ts: Date.now() }))); }).catch(function () {});
+  var kam = caches.open('dnes').then(function (c) { return c.put('kam', new Response(JSON.stringify({ k: (e.notification.data || {}).k || '', z: (e.notification.data || {}).z, ts: Date.now() }))); }).catch(function () {});
   var okna = clients.matchAll({ type: 'window', includeUncontrolled: true });
   e.waitUntil(Promise.all([
     okna.then(function (w) { w = w.filter(function (x) { return x.frameType !== 'nested'; }); return w.length ? w[0].focus() : clients.openWindow('./'); }).catch(function () {}),   // Posilovna a Japonština jsou vložené stránky, ty se nezaostřují
