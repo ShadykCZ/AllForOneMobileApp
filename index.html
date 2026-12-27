@@ -643,7 +643,7 @@ function tukni(o, b) {
 function soubor(z, b) {
   b.disabled = true; rekni('Načítám…');
   posli({ co: 'soubor', f: z.f }).then(function (j) {
-    if (z.zvuk) { var a = new Audio('data:audio/ogg;base64,' + j.data); b.disabled = false; return a.play(); }
+    if (z.zvuk) { try{navigator.audioSession.type='transient'}catch(e){} var a = new Audio('data:audio/ogg;base64,' + j.data); b.disabled = false; return a.play(); }
     var i = el('img'); i.alt = z.t || 'Obrázek'; i.src = 'data:image/png;base64,' + j.data; b.replaceWith(i);
   }).catch(function () { b.disabled = false; rekni('Nejde to načíst, zkus to znovu.'); });
 }
@@ -799,7 +799,7 @@ var rec = null, cil = null, listaCfg = {};
 function nahravej(c, uvod) {
   var md = navigator.mediaDevices;
   if (!md || !window.MediaRecorder) { rekni('Tady nahrávat nejde. Diktuj mikrofonem na klávesnici.'); return; }
-  md.getUserMedia({ audio: true }).then(function (proud) {
+  (function () { try { navigator.audioSession.type = 'auto'; } catch (e) {} return md.getUserMedia({ audio: true }); })().then(function (proud) {
     if (rec) { proud.getTracks().forEach(function (t) { t.stop(); }); return; }   // dvojí ťuknutí, než telefon povolí mikrofon
     var kusy = [], r = new MediaRecorder(proud); rec = { r: r, od: Date.now(), poslat: false, c: c }; cil = c || null;
     r.ondataavailable = function (e) { if (e.data.size) kusy.push(e.data); };
@@ -851,7 +851,7 @@ function naplnListu(l) {
 function hlas() {
   if (hraje) { hraje.pause(); hraje = null; kresli(); return; }
   textHlasu = true;   // při poslechu je text vidět
-  var a = hraje = new Audio(); rekni('Načítám hlas…');
+  try{navigator.audioSession.type='transient'}catch(e){} var a = hraje = new Audio(); rekni('Načítám hlas…');
   posli({ co: 'hlas' }).then(function (j) { if (hraje !== a) return; a.src = 'data:audio/ogg;base64,' + j.hlas; a.onended = function () { hraje = null; kresli(); }; return a.play(); })
     .catch(function () { hraje = null; kresli(); rekni('Hlas se nepřehrál. Je i v Upozornění.'); });
   kresli();
@@ -1186,7 +1186,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261227185413', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261227190558', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
