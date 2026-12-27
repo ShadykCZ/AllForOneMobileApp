@@ -4,12 +4,17 @@ self.addEventListener('push', function (e) {
     return fetch(n.url, { method: 'POST', body: JSON.stringify({ co: 'oznam', tel: n.tel }) });
   }).then(function (r) { return r.json(); }).then(function (j) {
     if (!j.ok || !j.oznam.length) throw 0;
-    return Promise.all(j.oznam.map(function (o) {
+    // co přišlo, si pamatuje i aplikace (karta na Přehledu), kdyby klepnutí telefon zahodil
+    var zapis = caches.open('dnes').then(function (c) { return c.match('prislo').then(function (r) { return r ? r.json() : []; }).then(function (v) {
+      var nove = j.oznam.map(function (o) { return { z: o.ts, k: o.k, n: o.n, t: o.t }; }), cisla = nove.map(function (o) { return o.z; });
+      return c.put('prislo', new Response(JSON.stringify(v.filter(function (o) { return cisla.indexOf(o.z) < 0; }).concat(nove).slice(-5))));
+    }); }).catch(function () {});
+    return Promise.all([zapis].concat(j.oznam.map(function (o) {
       return self.registration.getNotifications({ tag: String(o.ts) }).catch(function () { return []; }).then(function (s) {   // už zobrazené se nahradí, ať tam není dvakrát
         s.forEach(function (x) { x.close(); });
         return self.registration.showNotification(o.n, { body: o.t, tag: String(o.ts), icon: 'ikona.png', silent: !!o.znovu, data: { k: o.k, z: o.ts } });
       });
-    }));
+    })));
   }).catch(function () { return self.registration.showNotification('AllForOneMobileApp', { body: 'Něco nového, otevři aplikaci.', tag: 'dnes', icon: 'ikona.png', data: { k: 'zpravy' } }); }));   // iPhone vyžaduje oznámení pokaždé
 });
 self.addEventListener('notificationclick', function (e) {
