@@ -43,6 +43,7 @@
   .pozde { color: var(--bad); }
   button { border: 0; border-radius: 13px; background: var(--card2); color: var(--fg); font: inherit; padding: 12px 16px; min-height: 46px; touch-action: manipulation; }
   button:disabled { opacity: .5; }
+  button:active { transform: scale(.96); filter: brightness(1.35); }   /* ťuknutí je vidět hned, i když Google odpovídá později */
   button:focus-visible, textarea:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
   .kolo { width: 46px; height: 46px; padding: 0; margin: -8px -6px -8px -8px; background: none; flex: none; }
   .kolo::before { content: ""; display: block; width: 24px; height: 24px; margin: auto; border: 2.5px solid var(--acc); border-radius: 50%; }
@@ -975,7 +976,7 @@ function nastaveni() {
 }
 var TABY = [['dnes', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19', 'Přehled', strankaDnes], ['ukoly', 'M9 6h12M9 12h12M9 18h12M3 6l1.2 1.2L6.5 5M3 12l1.2 1.2L6.5 11M3 18l1.2 1.200L6.5 17', 'Úkoly', strankaUkoly], ['aplikace', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'Aplikace', strankaAplikace], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar], ['zpravy', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', 'Zprávy', strankaZpravy], ['system', 'M4 7h8M16 7h4M14 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4M4 17h4M12 17h8M10 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'Systém', strankaSystem]];
 // ✨ co je nové a má se zkusit (23. 12. 2026): značka zmizí prvním otevřením. Nová věc = nový řádek, znovu upozornit = zvýšit číslo.
-var NOVE = { rano: [1, 'U částí ranní zprávy ťukni, co pomohlo a co příště vynechat.'], system: [2, 'Systém jde uspat na hodiny nebo dny a je tu Spotřeba.'], jina: [1, '„Jiná“ ukáže další věc. „Dnes ne“ ji schová do zítřka.'], nakup: [1, 'Zkus napsat dole jednu věc a odškrtnout ji.'], zdravi: [2, 'Umí i váhu a spánek z iPhonu, návod je na stránce.'], HouseholdAgent: [1, 'Zkus se zeptat, co uvařit z toho, co je doma.'], HealthAgent: [1, 'Zkus se zeptat na cvičení nebo spánek.'] }, noveVid = {};
+var NOVE = { rano: [1, 'U částí ranní zprávy ťukni, co pomohlo a co příště vynechat.'], system: [2, 'Systém jde uspat na hodiny nebo dny a je tu Spotřeba.'], jina: [1, '„Jiná“ ukáže další věc. „Dnes ne“ ji schová do zítřka.'], nakup: [1, 'Zkus napsat dole jednu věc a odškrtnout ji.'], HouseholdAgent: [1, 'Zkus se zeptat, co uvařit z toho, co je doma.'], HealthAgent: [1, 'Zkus se zeptat na cvičení nebo spánek.'] }, noveVid = {};
 try { noveVid = JSON.parse(localStorage.getItem('noveVid')) || {}; } catch (e) {}
 function jeNove(k) { return !!NOVE[k] && noveVid[k] !== NOVE[k][0]; }
 function znacka(ks) { return ks.some(jeNove) ? el('span', 'nove', 'NOVÉ') : null; }
@@ -1068,6 +1069,7 @@ function ukazRam() {
   app.hidden = je; return je;
 }
 function jdi(t, k) {
+  var zz = document.getElementById('zprava'); if (/^✨/.test(zz.textContent)) zz.hidden = true;   // rada k novince nepatří na další stránku
   pouzito(t === 'zpravy' ? k : t);
   vlakno = t === 'zpravy' && k || null; starsi = false; cele = {}; hranice = vlakno ? videl(vlakno) : 0;
   if (rec) konecNahravky(false); cil = null; tab = t; zahodStare(); if ((t === 'zpravy' || t === 'system') && sch && sch.kanaly) hlidejZpravy(); kresli(); if (t === 'aplikace') pripravAplikace(); if (!TYM[vlakno]) app.scrollTop = 0;
@@ -1160,7 +1162,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261227112738', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261227125519', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
