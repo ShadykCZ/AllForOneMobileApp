@@ -460,13 +460,16 @@ function castiRano(r) {
   try { h = JSON.parse(localStorage.getItem('ranoCasti')) || {}; } catch (e) {}
   (r.bez || []).forEach(function (k) { if (!(k in h)) h[k] = 1; });
   var casti = [['pocasi', 'Počasí', 'Počasí:'], ['kalendar', 'Kalendář', 'Dnes máte:|V kalendáři'], ['vec', 'Důležitá věc', 'Jedna důležitá věc:'], ['navyk', 'Návyk', 'Dnešní návyk:'], ['posta', 'Pošta', 'Důležitá pošta:'], ['tata', 'Taťka', 'Taťka:'], ['heslo', 'Heslo', 'Heslo dne:']];
-  return el('div', '', null, [znacka(['rano'])].concat(casti.filter(function (c) { return h[c[0]] || new RegExp('^(' + c[2] + ')', 'm').test(r.text); }).map(function (c) {
+  var zbyva = casti.filter(function (c) { return h[c[0]] === undefined && new RegExp('^(' + c[2] + ')', 'm').test(r.text); });   // ohodnocené už neukazovat
+  return !zbyva.length ? null : el('div', '', null, [znacka(['rano'])].concat(zbyva.map(function (c) {
     function volba(text, ne) {
-      return btn((h[c[0]] === ne ? '✓ ' : '') + text, 'male', function () {
+      return btn(text, 'male', function () {
         pouzito('rano');
-        var drive = h[c[0]], uloz_ = function (v) { var x = {}; try { x = JSON.parse(localStorage.getItem('ranoCasti')) || {}; } catch (e) {} if (v === undefined) delete x[c[0]]; else x[c[0]] = v; try { localStorage.setItem('ranoCasti', JSON.stringify(x)); } catch (e) {} kresli(); };
+        var uloz_ = function (v) { var x = {}; try { x = JSON.parse(localStorage.getItem('ranoCasti')) || {}; } catch (e) {} if (v === undefined) delete x[c[0]]; else x[c[0]] = v; try { localStorage.setItem('ranoCasti', JSON.stringify(x)); } catch (e) {} kresli(); };
+        var posli_ = function (v) { return posli({ co: 'ranocast', cast: c[0], ne: v }); };
         uloz_(ne);
-        posli({ co: 'ranocast', cast: c[0], ne: ne }).catch(function () { uloz_(drive); rekni('Neposlalo se, zkus to znovu.'); });
+        rekni(c[1] + (ne ? ': od zítra vynechám' : ': díky'), 'Vrátit', function () { uloz_(); posli_(0).catch(neslo); });
+        posli_(ne).catch(function () { uloz_(); rekni('Neposlalo se, zkus to znovu.'); });
       });
     }
     return el('div', 'rada', null, [el('span', 'dim', c[1]), volba('Užitečné', 0), volba('Vynechat', 1)]);
@@ -749,7 +752,10 @@ function nactiKal(n) {
 function ulozDopredu() { var k = iso(mesicOd(0)); try { localStorage.setItem('dopredu', JSON.stringify({ url: D.url, iphone: iphone && { v: iphone.v, s: iphone.s, ts: iphone.ts }, penize: penize, k: k, akce: (kalData[k] || {}).akce })); } catch (e) {} }
 function zDopredu(url) { try { var u = JSON.parse(localStorage.getItem('dopredu')); if (!u || u.url !== url) return; penize = u.penize; iphone = u.iphone || null; if (u.akce) kalData[u.k] = { cas: 0, akce: u.akce }; } catch (e) {} }
 function pripravAplikace() { zPrehledu = false; nactiTelo(); nactiNakup(); nactiPenize(); nactiPocasi(); nactiKal(0); APKY.forEach(function (a) { if (!a[3]) vlozRam(a[0]); }); ukazRam(); }
-setInterval(function () { if (document.visibilityState === 'visible') { if (tab === 'penize') nactiPenize(); if (tab === 'nakup' || nakOps.length) nactiNakup(); if (tab === 'kalendar') nactiKal(kalPosun); if (tab === 'dnes' || tab === 'pocasi') nactiPocasi(); } }, 15000);
+var dotek = Date.now();
+function aktivni() { return document.visibilityState === 'visible' && Date.now() - dotek < 120000; }   // nechaná otevřená appka nic nestahuje
+['pointerdown', 'touchmove', 'keydown', 'visibilitychange'].forEach(function (u) { document.addEventListener(u, function () { dotek = Date.now(); }, true); });
+setInterval(function () { if (aktivni()) { if (tab === 'penize') nactiPenize(); if (tab === 'nakup' || nakOps.length) nactiNakup(); if (tab === 'kalendar') nactiKal(kalPosun); if (tab === 'dnes' || tab === 'pocasi') nactiPocasi(); } }, 15000);
 function strankaPenize() {
   nactiPenize();
   if (!sch || !sch.kanaly) nactiZpravy().catch(function () {});
@@ -1180,7 +1186,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261227180301', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261227185413', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
@@ -1214,7 +1220,7 @@ function vratMisto() {   // po aktualizaci zpátky tam, kde to bylo; co už neex
   if (['agenti', 'pc', 'diag', 'nast'].indexOf(m.cast) >= 0) cast = m.cast; kalPosun = +m.kal || 0; psano = m.psano || {};
   setTimeout(function () { if (!TYM[vlakno]) app.scrollTop = m.y || 0; if (VERZE === m.v) rekni('Aplikace je aktuální.'); }, 400);
 }
-setInterval(hledejVerzi, 60000);
+setInterval(function () { if (aktivni()) hledejVerzi(); }, 60000);
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') hledejVerzi(true); });
 // 🔔 upozornění: na iPhonu jen z ikony na ploše
 var vapid = '', maPush = false;
@@ -1262,7 +1268,7 @@ function naMisto(k, ts) {
 }
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data === 'kam') zUpozorneni(); });
 document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') zUpozorneni(); });
-setInterval(function () { if (document.visibilityState === 'visible') zUpozorneni(); }, 1000);   // iPhone zprávu z upozornění otevřené aplikaci někdy nedoručí nebo přijde pozdě
+setInterval(function () { if (aktivni()) zUpozorneni(); }, 1000);   // iPhone zprávu z upozornění otevřené aplikaci někdy nedoručí nebo přijde pozdě
 function zapniPush() {
   Notification.requestPermission().then(function (p) {
     if (p !== 'granted') { rekni('Upozornění nejsou povolená. Zapneš je v Nastavení telefonu.'); return; }
