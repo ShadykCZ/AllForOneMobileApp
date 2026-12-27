@@ -43,6 +43,8 @@
   .pozde { color: var(--bad); }
   button { border: 0; border-radius: 13px; background: var(--card2); color: var(--fg); font: inherit; padding: 12px 16px; min-height: 46px; touch-action: manipulation; }
   button:disabled { opacity: .5; }
+  .dim.pozde { color: #ff6b6b; font-weight: 700; } .dim.brzy { color: #f0a04a; font-weight: 700; } .radek:has(.pozde) button.n { color: #ff6b6b; } .radek:has(.brzy) button.n { color: #f0a04a; }
+  .volby.rychle button { min-width: 56px; padding: 6px 10px; }
   button:active { transform: scale(.96); filter: brightness(1.35); }   /* ťuknutí je vidět hned, i když Google odpovídá později */
   button:focus-visible, textarea:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
   .kolo { width: 46px; height: 46px; padding: 0; margin: -8px -6px -8px -8px; background: none; flex: none; }
@@ -223,11 +225,24 @@ function volby(u) {
   var v = el('input'); v.type = 'date'; v.min = iso(den(1)); v.setAttribute('aria-label', 'Vybrat den'); v.onchange = function () { if (v.value >= v.min) termin(u, v.value); };
   return el('div', 'volby', null, [btn('Zítra', '', function () { termin(u, iso(den(1))); }), btn('Za týden', '', function () { termin(u, iso(den(7))); }), btn('Za měsíc', '', function () { termin(u, iso(den(30))); }), btn('Za půl roku', '', function () { termin(u, iso(den(182))); }), btn('Za rok', '', function () { termin(u, iso(den(365))); }), v, btn('Smazat', 'smaz', function () { hotovo(u, 'smazat'); })]);
 }
+// odklad jedním ťuknutím: odešle se až po 4 s, ať jde vrátit (jako Hotovo)
+var odkladam = {};
+function rychle(u, dni) {
+  var drive = u.t, x = iso(den(dni));
+  if (odkladam[u.id]) { clearTimeout(odkladam[u.id].c); drive = odkladam[u.id].drive; }
+  var posliHned = function () { delete odkladam[u.id]; var t = u.t; u.t = drive; termin(u, t); };
+  u.t = x; odkladam[u.id] = { drive: drive, c: setTimeout(posliHned, 4000), ted: posliHned }; kresli();
+  rekni('Odloženo na ' + datum(x), 'Vrátit', function () { if (!odkladam[u.id]) return; clearTimeout(odkladam[u.id].c); delete odkladam[u.id]; u.t = drive; kresli(); });
+}
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'hidden') return;
+  Object.keys(odkladam).forEach(function (k) { clearTimeout(odkladam[k].c); odkladam[k].ted(); });
+});
 function ukol(u) {
-  var t = u.t ? el('div', 'dim' + (u.t < iso(den(0)) ? ' pozde' : ''), (u.t < iso(den(0)) ? 'Mělo být ' : u.t === iso(den(0)) ? 'Dnes, ' : '') + datum(u.t)) : null;
+  var t = u.t ? el('div', 'dim' + (u.t < iso(den(0)) ? ' pozde' : u.t <= iso(den(7)) ? ' brzy' : ''), (u.t < iso(den(0)) ? 'Mělo být ' : u.t === iso(den(0)) ? 'Dnes, ' : '') + datum(u.t)) : null;
   var nazev = btn(u.n, 'n', function () { otevreny = otevreny === u.id ? null : u.id; kresli(); }); nazev.setAttribute('aria-expanded', otevreny === u.id);
   var k = btn('', 'kolo', function () { hotovo(u); }); k.setAttribute('aria-label', 'Hotovo: ' + u.n);
-  return el('div', 'radek' + (ceka[u.id] ? ' hot' : ''), null, [k, el('div', '', null, [nazev, t, otevreny === u.id && !ceka[u.id] ? volby(u) : null])]);
+  return el('div', 'radek' + (ceka[u.id] ? ' hot' : ''), null, [k, el('div', '', null, [nazev, t, ceka[u.id] ? null : otevreny === u.id ? volby(u) : el('div', 'volby rychle', null, [['1d', 1, 'o den'], ['1t', 7, 'o týden'], ['1m', 30, 'o měsíc']].map(function (o) { var b = btn(o[0], '', function () { rychle(u, o[1]); }); b.setAttribute('aria-label', 'Odložit ' + o[2] + ': ' + u.n); return b; }))])]);
 }
 function seznam(nadpis, u) { return u.length ? [h2(nadpis), el('div', 'card', null, u.map(ukol))] : []; }
 function kalendar(posun, nadpis) {
@@ -1160,7 +1175,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261227141343', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261227155351', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
