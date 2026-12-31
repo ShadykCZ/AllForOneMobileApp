@@ -505,6 +505,32 @@ function kartaRano(r, n) {   // 1 · naše (souhrn), 2 · novinky od Zpravodaje 
     n.hlas ? znacka(['rano2']) : null, n.hlas ? cast_(n, '2 · Novinky', true) : null,
     n.hlas ? btn('🎤 Říct, co chci slyšet', 'male', function () { jdi('zpravy', 'NewsAgent'); }) : null]);
 }
+var psaneOdp = {}, dotOtevren = false, dotPoslane = {};
+try { psaneOdp = JSON.parse(localStorage.getItem('dotPsane')) || {}; dotPoslane = JSON.parse(localStorage.getItem('dotPoslane')) || {}; } catch (e) {}
+function dotUloz() { try { localStorage.setItem('dotPsane', JSON.stringify(psaneOdp)); localStorage.setItem('dotPoslane', JSON.stringify(dotPoslane)); } catch (e) {} }
+function kartaDotaznik() {   // 👔 otázky od ředitele, ke každé se dá něco napsat (31. 12. 2026); po odeslání naskočí další
+  var ceka = (d.dotaznik || []).filter(function (q) { return !dotPoslane[q[0]]; }), davka = ceka.slice(0, 7);
+  if (!davka.length) return null;
+  var c = el('div', 'card' + (jeNove('dotaznik') ? ' novinka' : ''), null, [znacka(['dotaznik']),
+    btn('👔 Dotazník od ředitele' + (dotOtevren ? ' · skrýt' : ''), 'cely', function () { pouzito('dotaznik'); dotOtevren = !dotOtevren; kresli(); })]);
+  if (!dotOtevren) return c;
+  function odesli(o) {
+    o.forEach(function (x) { dotPoslane[x.c] = 1; }); dotUloz(); kresli();
+    posli({ co: 'dotaznik', o: o }).then(function () { o.forEach(function (x) { delete psaneOdp[x.c]; }); dotUloz(); rekni('Odesláno, díky.'); })
+      .catch(function () { o.forEach(function (x) { delete dotPoslane[x.c]; }); dotUloz(); kresli(); rekni('Neposlalo se, zkus to znovu.'); });
+  }
+  davka.forEach(function (q) {
+    var t = el('textarea'); t.maxLength = 700; t.placeholder = 'Napiš nebo nadiktuj…'; t.value = psaneOdp[q[0]] || ''; t.setAttribute('aria-label', q[1]);
+    t.oninput = function () { psaneOdp[q[0]] = t.value; dotUloz(); };
+    c.appendChild(el('p', '', q[1])); c.appendChild(t);
+    c.appendChild(btn('Přeskočit', 'male', function () { odesli([{ c: q[0], t: '' }]); }));
+  });
+  c.appendChild(btn('Odeslat, co mám napsané', 'hlavni cely', function () {
+    var o = davka.filter(function (q) { return (psaneOdp[q[0]] || '').trim(); }).map(function (q) { return { c: q[0], t: psaneOdp[q[0]] }; });
+    if (o.length) odesli(o); else rekni('Zatím není nic napsané.');
+  }));
+  return c;
+}
 function strankaDnes() {
   var h = new Date().getHours(), vecer = h >= 18, o = [], u = otevrene(), r = d.rano || {};
   var rada = dulezite(u, r.id), vec = rada[jina % (rada.length || 1)], krok = vec && vec.id === r.id && r.krok;
@@ -517,6 +543,7 @@ function strankaDnes() {
   var poz = vzduch ? varovani(vzduch) : []; if (poz.length) o.push(btn(poz[0][0] + ' ' + poz[0][1] + (poz.length > 1 ? ' (a další ' + (poz.length - 1) + ')' : ''), 'cely pozor', function () { zPrehledu = true; jdi('pocasi'); }));
   var rk = kartaRano(r, d.rano2 || {}); if (rk) o.push(h2('Ranní zpráva'), rk);
   o.push(vysypani());
+  var dz = kartaDotaznik(); if (dz) o.push(dz);
   if (vec) o.push(h2('Jedna důležitá věc'), el('div', 'card hero' + (jeNove('jina') ? ' novinka' : ''), null, [znacka(['jina']), el('b', '', vec.n), krok ? el('p', 'dim', 'První krok: ' + krok) : null,
     btn('✔ Hotovo', 'hlavni cely', function () { hotovo(vec); })
   ].concat(ptamSe === vec.id ? coSTim(vec) : [el('div', 'dva', null, [rada.length > 1 ? btn('Jiná', '', function () { pouzito('jina'); jina = (jina + 1) % rada.length; kresli(); }) : null, btn('Dnes ne', '', function () { dnesNe(vec); })]),
@@ -1041,7 +1068,7 @@ function nastaveni() {
 }
 var TABY = [['dnes', 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M19 5l-1.4 1.4M6.4 17.6L5 19', 'Přehled', strankaDnes], ['ukoly', 'M9 6h12M9 12h12M9 18h12M3 6l1.2 1.2L6.5 5M3 12l1.2 1.2L6.5 11M3 18l1.2 1.200L6.5 17', 'Úkoly', strankaUkoly], ['aplikace', 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'Aplikace', strankaAplikace], ['kalendar', 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', 'Kalendář', strankaKalendar], ['zpravy', 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5', 'Zprávy', strankaZpravy], ['system', 'M4 7h8M16 7h4M14 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4M4 17h4M12 17h8M10 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4', 'Systém', strankaSystem]];
 // ✨ co je nové a má se zkusit (23. 12. 2026): značka zmizí prvním otevřením. Nová věc = nový řádek, znovu upozornit = zvýšit číslo.
-var NOVE = { rano2: [1, 'Pusť si novinky. Co chceš slyšet víc, řekni mikrofonem.'], hlava: [1, 'Nadiktuj všechno, co máš v hlavě. Sekretářka z toho udělá úkoly.'], rano: [1, 'U částí ranní zprávy ťukni, co pomohlo a co příště vynechat.'], system: [2, 'Systém jde uspat na hodiny nebo dny a je tu Spotřeba.'], jina: [1, '„Jiná“ ukáže další věc. „Dnes ne“ ji schová do zítřka.'], nakup: [1, 'Zkus napsat dole jednu věc a odškrtnout ji.'], HouseholdAgent: [1, 'Zkus se zeptat, co uvařit z toho, co je doma.'], HealthAgent: [1, 'Zkus se zeptat na cvičení nebo spánek.'] }, noveVid = {};
+var NOVE = { dotaznik: [1, 'Ředitel se tě chce víc poznat. Ke každé otázce můžeš něco napsat.'], rano2: [1, 'Pusť si novinky. Co chceš slyšet víc, řekni mikrofonem.'], hlava: [1, 'Nadiktuj všechno, co máš v hlavě. Sekretářka z toho udělá úkoly.'], rano: [1, 'U částí ranní zprávy ťukni, co pomohlo a co příště vynechat.'], system: [2, 'Systém jde uspat na hodiny nebo dny a je tu Spotřeba.'], jina: [1, '„Jiná“ ukáže další věc. „Dnes ne“ ji schová do zítřka.'], nakup: [1, 'Zkus napsat dole jednu věc a odškrtnout ji.'], HouseholdAgent: [1, 'Zkus se zeptat, co uvařit z toho, co je doma.'], HealthAgent: [1, 'Zkus se zeptat na cvičení nebo spánek.'] }, noveVid = {};
 try { noveVid = JSON.parse(localStorage.getItem('noveVid')) || {}; } catch (e) {}
 function jeNove(k) { return !!NOVE[k] && noveVid[k] !== NOVE[k][0]; }
 function znacka(ks) { return ks.some(jeNove) ? el('span', 'nove', 'NOVÉ') : null; }
@@ -1229,7 +1256,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261231110745', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261231111833', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
