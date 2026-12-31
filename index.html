@@ -1299,7 +1299,7 @@ function otevri(url) {
   if (hned) { nacita = true; kresli(); nacti(); } else { app.textContent = ''; app.appendChild(el('p', 'card dim', 'Načítám…')); }
   posli({ co: 'stav' }).then(function (j) { if (!j.data) throw 0; d = j.data; vapid = j.vapid; maPush = j.push; pripravPush(url); uloz(); if (hned) kresli(true); else { nacita = true; kresli(); nacti(); } zUpozorneni(); setTimeout(pripravStranky, 3000); })
     .catch(function (e) { if (e && e.message === 'zamek') { try { localStorage.removeItem('posledni'); localStorage.removeItem('dopredu'); } catch (x) {} d = null; for (var k in ramy) ramy[k].remove(); ramy = {}; ['nav', 'hlava', 'pata'].forEach(function (x) { document.getElementById(x).textContent = ''; }); app.hidden = false; zamek(url); return; }
-      if (hned) { rekni('Bez spojení. Ukazuju poslední známý stav.', 'Zkusit znovu', function () { otevri(url); }); return; } app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
+      if (hned) { rekni('Bez spojení. Ukazuju poslední známý stav. (' + String(e && e.message || e).slice(0, 80) + ')', 'Zkusit znovu', function () { otevri(url); }); return; } app.textContent = ''; app.appendChild(el('p', 'card', 'Nepodařilo se načíst data. Zkontroluj internet.')); app.appendChild(btn('Zkusit znovu', 'cely', function () { otevri(url); })); });
 }
 // 🔒 nepovolený telefon: požádá, na PC se povolí a aplikace se sama otevře
 function zamek(url) {
@@ -1316,7 +1316,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261231121854', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261231123213', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
