@@ -679,7 +679,7 @@ var odklad = null;   // u kterého návrhu je otevřený výběr, o kolik ho odl
 function kartaNavrhu(n, kolik) {   // vždy jen jeden, další se ukáže po rozhodnutí
   function odp(t) { return function () { poslatNavrh(n, t); }; }
   function zeptat() { vzkaz('Nerozumím návrhu „' + n.co + '“. Popiš ho víc do detailu.', { na: 'a' + vlakno, jm: TYM[vlakno][1], ko: vlakno }); }   // návrh zůstane, dokud nerozhodneš
-  return el('div', 'card navrh', null, [el('div', 'dim', 'Návrh, čeká na tebe' + (kolik > 1 ? ' · další ' + (kolik - 1) : '')), el('b', '', n.co), el('p', 'dim', n.krok),
+  return el('div', 'card navrh', null, [el('div', 'dim', 'Návrh ' + cislo(n.id) + ', čeká na tebe' + (kolik > 1 ? ' · další ' + (kolik - 1) : '')), el('b', '', n.co), el('p', 'dim', n.krok),
     n.v && n.v.length ? el('div', 'volby', null, n.v.map(function (x) { return btn(x, 'male hlavni', odp('Ano: ' + x)); })) : null,
     el('div', 'ikony', null, [n.v && n.v.length ? null : ikonka('👍', 'Ano, udělat', odp('Ano, udělat')), ikonka('❤️', 'Líbí se mi ten nápad', odp('Líbí se mi ten nápad.')), ikonka('❓', 'Nerozumím, popiš to víc', zeptat),
       ikonka('👎', 'Ne', odp('Ne')), odklad === n.id ? null : ikonka('⏰', 'Odložit', function () { odklad = n.id; kresliChat(false); }),
@@ -752,8 +752,17 @@ function radekSkupiny(k) {   // ukáže, kdo z ní něco chce, jinak kdo psal na
 }
 // 📮 bloky „Čeká na tebe“: od každého jeden, šipkami další; číslo #, podle kterého se o věci dá mluvit (31. 12. 2026)
 var listuju = {};
-function cislo(v) { var s = String(v), n = /^\d+$/.test(s) ? Math.floor(+s / 1000) : parseInt(s.replace(/[^0-9a-f]/gi, '').slice(-4), 16) || 0; return '#' + ('000' + n % 10000).slice(-4); }
-function cisloZpravy(x) { return cislo(x.z ? x.z.id : x.ts); }
+// pořadové číslo, každá věc má svoje a nemění se; telefon si je pamatuje (posledních 1500)
+var cisla = { n: 0, k: {} };
+try { cisla = JSON.parse(localStorage.getItem('cisla')) || cisla; } catch (e) {}
+function cislo(id) {
+  if (!cisla.k[id]) {
+    cisla.k[id] = ++cisla.n; delete cisla.k[Object.keys(cisla.k).filter(function (k) { return cisla.k[k] <= cisla.n - 1500; })[0]];
+    try { localStorage.setItem('cisla', JSON.stringify(cisla)); } catch (e) {}
+  }
+  return '#' + cisla.k[id];
+}
+function cisloZpravy(x) { return cislo(x.z ? 'z' + x.z.id : 'c' + x.ts); }
 function cekajici_(a) {   // co od něj čeká: zprávy (nejstarší první) a návrhy
   var v = a === 'upoz' ? upozorneni().filter(function (x) { return otevrena(x, []); }) : otevreneZpravy(a);
   return v.concat(a === 'upoz' ? [] : navrhy(a).map(function (n) { return { navrh: n }; }));
@@ -761,7 +770,7 @@ function cekajici_(a) {   // co od něj čeká: zprávy (nejstarší první) a n
 function blok(a) {
   var v = cekajici_(a); if (!v.length) return null;
   var i = listuju[a] = ((listuju[a] || 0) % v.length + v.length) % v.length, x = v[i], n = x.navrh, o = a === 'upoz' ? ['🔔', 'Upozornění'] : TYM[a];
-  var c = el('div', 'card blok', null, [el('div', 'hl', null, [ava(o[0], 'mala'), el('div', '', null, [el('b', '', o[1]), el('div', 'dim', n ? 'návrh' : kdy(x.ts))]), el('span', 'cisl', n ? cislo(n.id) : cisloZpravy(x))])]);
+  var c = el('div', 'card blok', null, [el('div', 'hl', null, [ava(o[0], 'mala'), el('div', '', null, [el('b', '', o[1]), el('div', 'dim', n ? 'návrh k rozhodnutí' : (x.z && rozhoduje(x.z) ? 'čeká na rozhodnutí' : 'otázka') + ' · ' + kdy(x.ts))]), el('span', 'cisl', n ? cislo(n.id) : cisloZpravy(x))])]);
   var cil_ = { na: n ? n.id : x.z ? 'z' + x.z.id : 'c' + x.ts, jm: o[1] + ' ' + (n ? cislo(n.id) : cisloZpravy(x)), ko: a === 'upoz' ? undefined : a };
   function rekl(txt) { return function () { vzkaz(txt, cil_); kresli(); }; }
   if (n) {
@@ -801,7 +810,7 @@ function hlavickaVlakna() {
 // kam = 'hlava' nebo 'pata': na téhle části obrazovky zůstane, i když se prostředek posouvá
 function pevne(kam, e) { if (e) e.kam = kam; return e; }
 function menu(kan) { return pevne('pata', sch && sch.menu && sch.menu[kan] ? el('div', 'volby', null, [].concat.apply([], sch.menu[kan]).map(function (t) { var b = btn(t, '', function () { tukni({ co: 'menu', kanal: kan, text: t }, b); }); return b; })) : null); }
-function kartaZpravy(z, nova) { var c = el('div', 'card zpr', null, [el('div', 'dim', (nova ? '● ' : '') + kdy(z.ts))]); text(c, cistyText(z), z.ts); return telo(z, c); }
+function kartaZpravy(z, nova) { var c = el('div', 'card zpr', null, [el('div', 'dim', (nova ? '● ' : '') + kdy(z.ts) + ' · ' + cislo('z' + z.id))]); text(c, cistyText(z), z.ts); return telo(z, c); }
 function strankaUpozorneni() {
   if (!sch || !sch.kanaly) return [el('p', 'dim', 'Načítám…')];
   var v = upozorneni().reverse(), ot = v.filter(function (x) { return otevrena(x, []); }), o = [menu('remind')], zb = v.filter(function (x) { return ot.indexOf(x) < 0; }).slice(0, 20), sk = cilSkoku(v);
@@ -1316,7 +1325,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20261231123213', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20261231124945', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
