@@ -91,12 +91,12 @@
   .dva input { width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px; }
   .volby input, .dva input { border: 0; border-radius: 13px; background: var(--card2); color: var(--fg); font-family: inherit; color-scheme: dark; }
   .volby .smaz { color: var(--bad); }
-  .vrch { margin: -14px -14px 6px; padding: 20px 16px 16px; }
+  .vrch { margin: -14px -14px 12px; padding: 10px 14px 0; }
   .vrch .dim { color: #c3cee6; }
   .vrch .cisla .card, .vrch header button { background: #ffffff17; }
   nav .on { color: var(--acc); font-weight: 600; }
   /* moderní japonská podoba: indigo 藍, azurová 浅葱, rumělkové razítko 済 */
-  .vrch { border-bottom: 1px solid #ffffff14; padding-bottom: 18px; }
+  #vrch.vrch header { height: auto; min-height: 46px; margin: 0; }
   h1 { font-weight: 600; letter-spacing: .01em; }
   h2 { display: flex; align-items: center; gap: 10px; color: var(--fg); margin: 26px 2px 10px; }
   h2::after { content: ""; flex: 1; height: 1px; background: #5fb3b340; }
@@ -104,10 +104,10 @@
   .card { border-radius: 6px; border: 1px solid #ffffff0d; }
   .hero { border-left: 3px solid var(--sun); }
   button, textarea, .volby input { border-radius: 6px; }
-  .vrch .cisla { gap: 0; margin-top: 16px; } .vrch .cisla .card { background: none; border: 0; border-left: 1px solid #ffffff26; border-radius: 0; padding: 2px 8px; } .vrch .cisla .card:first-child { border-left: 0; }
+  .vrch .cisla { grid-template-columns: 3fr 2fr; gap: 10px; margin-top: 8px; } .vrch .cisla .card { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 14px; background: var(--card); } .vrch .cisla .card b { flex: none; font-size: 19px; font-weight: 600; }
   .cisla b { font-size: 27px; font-weight: 500; }
   .cisla button.card { position: relative; font: inherit; color: inherit; min-height: 0; } .cisla .pocet { right: 4px; margin: 0; background: var(--acc2, #f0b04a); color: #1b1608; }
-  .vystraha { display: flex; align-items: center; width: 100%; min-height: 44px; margin: 12px 0 -10px; padding: 8px 2px 4px; background: none; border: 0; border-top: 1px solid #ffffff1f; border-radius: 0; text-align: left; font-size: 15px; line-height: 1.3; color: var(--sun); } .vystraha::after { content: "›"; margin-left: auto; padding-left: 10px; font-size: 20px; color: var(--dim); }
+  .vystraha { display: flex; align-items: center; width: 100%; min-height: 44px; margin: 8px 0 0; padding: 4px 14px; background: #f0b45c1f; border: 0; border-radius: 14px; text-align: left; font-size: 15px; line-height: 1.3; color: var(--sun); } .vystraha::after { content: "›"; margin-left: auto; padding-left: 10px; font-size: 20px; color: var(--dim); }
   .tedp { display: flex; align-items: center; gap: 16px; } .velky { font-size: 58px; line-height: 1; } .poz { border-color: #f0b04a88; }
   .hodiny { display: flex; gap: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; } .hodiny > div { display: grid; gap: 4px; justify-items: center; flex: none; min-width: 40px; } .hodiny .ob { font-size: 22px; } .dest { color: #7fb4ff; font-size: 13px; min-height: 17px; }
   .denp { display: grid; white-space: nowrap; grid-template-columns: 78px 28px 42px 34px 1fr 34px; align-items: center; gap: 6px; padding: 9px 0; width: 100%; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: left; min-height: 44px; } .denp > .dim, .denp > b { text-align: right; } .pruh { position: relative; display: block; height: 5px; border-radius: 3px; background: #ffffff1a; } .pruh i { position: absolute; top: 0; bottom: 0; min-width: 5px; border-radius: 3px; background: linear-gradient(90deg, #7fb4ff, #f0b04a); }
@@ -1322,7 +1322,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20270102165528', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20270102165619', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
