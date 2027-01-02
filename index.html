@@ -91,15 +91,12 @@
   .dva input { width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px; }
   .volby input, .dva input { border: 0; border-radius: 13px; background: var(--card2); color: var(--fg); font-family: inherit; color-scheme: dark; }
   .volby .smaz { color: var(--bad); }
-  .vrch { background: linear-gradient(160deg, #2b4577, #1b2845 70%); margin: -14px -14px 6px; padding: 20px 16px 16px; border-radius: 0 0 26px 26px; }
+  .vrch { margin: -14px -14px 6px; padding: 20px 16px 16px; }
   .vrch .dim { color: #c3cee6; }
   .vrch .cisla .card, .vrch header button { background: #ffffff17; }
   nav .on { color: var(--acc); font-weight: 600; }
-  /* moderní japonská podoba: indigo 藍, azurová 浅葱, rumělkové razítko 済, vlny seigaiha */
-  .vrch { position: relative; overflow: hidden; border-radius: 0; border-bottom: 1px solid #5fb3b355; padding-bottom: 18px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28' fill='none' stroke='%239cc7e8' stroke-opacity='.13'%3E%3Cg id='a'%3E%3Ccircle cx='28' cy='28' r='27'/%3E%3Ccircle cx='28' cy='28' r='19'/%3E%3Ccircle cx='28' cy='28' r='11'/%3E%3C/g%3E%3Cg%3E%3Ccircle cx='0' cy='42' r='27'/%3E%3Ccircle cx='0' cy='42' r='19'/%3E%3Ccircle cx='56' cy='42' r='27'/%3E%3Ccircle cx='56' cy='42' r='19'/%3E%3C/g%3E%3C/svg%3E"), linear-gradient(170deg, #24406f, #142038 85%); }
-  .vrch > * { position: relative; }
-  .doba { position: absolute; right: 70px; top: -14px; font: 300 118px/1.2 'Noto Serif CJK JP', 'Noto Serif JP', 'Yu Mincho', serif; color: #ffffff12; pointer-events: none; }
+  /* moderní japonská podoba: indigo 藍, azurová 浅葱, rumělkové razítko 済 */
+  .vrch { border-bottom: 1px solid #ffffff14; padding-bottom: 18px; }
   h1 { font-weight: 600; letter-spacing: .01em; }
   h2 { display: flex; align-items: center; gap: 10px; color: var(--fg); margin: 26px 2px 10px; }
   h2::after { content: ""; flex: 1; height: 1px; background: #5fb3b340; }
@@ -1246,7 +1243,6 @@ function kresli(samo) {
   if (ukazRam()) { app.textContent = ''; return; }
   app.textContent = '';
   var vrch = el('div', tab === 'dnes' ? 'vrch' : ''); vrch.id = 'vrch'; (tab === 'dnes' ? app : hlava).appendChild(vrch);
-  if (tab === 'dnes') vrch.appendChild(ja(h < 10 ? '朝' : h < 18 ? '昼' : '夜', 'doba'));
   if (tab === 'zpravy' && vlakno) { var hv = hlavickaVlakna(); ob.className = 'obn'; hv.appendChild(ob); vrch.appendChild(hv); } else if (tab === 'penize' || tab === 'pocasi' || tab === 'zdravi' || tab === 'nakup') { var zp = btn('‹', '', function () { jdi(tab === 'pocasi' && zPrehledu ? 'dnes' : 'aplikace'); }); zp.setAttribute('aria-label', 'Zpět'); vrch.appendChild(el('div', 'hl', null, [zp, el('h1', '', t[2]), ob])); ob.style.marginLeft = 'auto'; ob.className = 'obn'; } else vrch.appendChild(el('header', '', null, [el('div', '', null, [el('h1', '', tab !== 'dnes' ? t[2] : denCely(iso(x)).replace(/ \d{4}$/, '')),
     el('div', 'dim', tab === 'dnes' ? svatek().replace(/^ · /, '') : DNY[x.getDay()] + ' ' + x.getDate() + '. ' + (x.getMonth() + 1) + '.' + svatek()), (tab !== 'dnes' && tab !== 'ukoly') || iso(new Date(d.kdy)) === iso(x) ? null : el('div', 'dim', 'Úkoly z PC: ' + (iso(new Date(d.kdy)) === iso(x) ? '' : datum(iso(new Date(d.kdy))) + ' ') + cas(d.kdy))]), pl, ob]));
   t[3]().forEach(function (e) { (e.kam === 'hlava' ? hlava : e.kam === 'pata' ? pata : app).appendChild(e); });
@@ -1326,7 +1322,7 @@ function zamek(url) {
   app.appendChild(el('div', 'card', null, [el('b', '', '🔒 Tohle zařízení ještě nemá přístup'), el('p', 'dim', 'Stačí ho povolit jednou. Samotný odkaz už k datům nepustí.'), b]));
 }
 // ⬆ nová verze aplikace: číslo doplní na_github.py při odeslání, na webu vedle leží verze.json. Prázdné = zkouška na PC.
-var VERZE = '20270102165256', verzeNova = null, chysta = '', skryta = '';
+var VERZE = '20270102165528', verzeNova = null, chysta = '', skryta = '';
 function lzeSama() { return !rec && !cil && !cekam && !ramy[tab] && !Object.keys(psano).some(function (k) { return psano[k]; }) && !/TEXTAREA|SELECT|INPUT/.test((document.activeElement || {}).tagName); }
 function hledejVerzi(prichod) {   // po otevření nebo návratu se vymění sama, jinak nabídne tlačítko
   if (!VERZE || document.visibilityState !== 'visible') return;
